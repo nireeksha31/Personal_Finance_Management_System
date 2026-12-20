@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}Reports &amp; Analytics{% endblock %}
+{% block page_title %}Reports &amp; Analytics{% endblock %}
+{% block page_subtitle %}<div class="text-body-secondary small">{{ report.label }} ({{ report.date_from }} to {{ report.date_to }})</div>{% endblock %}
+
+{% block content %}
+<div class="fl-card mb-4 no-print">
+  <div class="fl-card-body">
+    <form class="row g-2 align-items-end" method="GET" action="{{ url_for('reports.index') }}">
+      <div class="col-md-3"><label class="form-label small fw-semibold mb-1">Report Type</label>
+        <select name="type" class="form-select form-select-sm">
+          {% for key, label in report_types %}<option value="{{ key }}" {% if selected_type == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2"><label class="form-label small fw-semibold mb-1">Month</label>
+        <select name="month" class="form-select form-select-sm">{% for num, label in months %}<option value="{{ num }}" {% if num == selected_month %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      </div>
+      <div class="col-md-2"><label class="form-label small fw-semibold mb-1">Year</label>
+        <select name="year" class="form-select form-select-sm">{% for y in years %}<option value="{{ y }}" {% if y == selected_year %}selected{% endif %}>{{ y }}</option>{% endfor %}</select>
+      </div>
+      <div class="col-md-2"><label class="form-label small fw-semibold mb-1">Reference Date</label><input type="date" name="ref_date" value="{{ ref_date }}" class="form-control form-control-sm"></div>
+      <div class="col-md-3 d-flex gap-2">
+        <button class="btn btn-sm btn-primary flex-grow-1" type="submit"><i class="bi bi-bar-chart me-1"></i>Generate</button>
+        <a href="{{ url_for('reports.export', type=selected_type, year=selected_year, month=selected_month, ref_date=ref_date) }}" class="btn btn-sm btn-success"><i class="bi bi-download me-1"></i>CSV</a>
+        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="window.print()" title="Print Report"><i class="bi bi-printer"></i></button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% if selected_type == 'savings' %}
+  <div class="fl-card">
+    <div class="fl-card-header"><h6 class="mb-0 fw-bold">Savings Goals Summary</h6></div>
+    <div class="table-responsive">
+      <table class="table small align-middle">
+        <thead><tr><th>Goal</th><th>Category</th><th class="text-end">Target</th><th class="text-end">Saved</th><th class="text-end">Remaining</th><th>Progress</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for g in report.goals %}
+          <tr><td class="fw-semibold">{{ g.name }}</td><td>{{ g.category }}</td><td class="text-end">{{ g.target_amount|money }}</td><td class="text-end text-success">{{ g.current_saved_amount|money }}</td><td class="text-end">{{ g.remaining|money }}</td><td>{{ g.percent }}%</td><td><span class="badge text-bg-secondary">{{ g.status|title }}</span></td></tr>
+          {% else %}<tr><td colspan="7" class="text-center py-4 text-body-secondary">No savings goals yet.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+{% elif selected_type == 'investment' %}
+  <div class="row g-3 mb-4">
+    <div class="col-md-3"><div class="fl-card p-3"><div class="small text-body-secondary">Invested</div><div class="fw-bold fs-5">{{ report.investments.summary.total_invested|money }}</div></div></div>
+    <div class="col-md-3"><div class="fl-card p-3"><div class="small text-body-secondary">Current Value</div><div class="fw-bold fs-5 text-primary">{{ report.investments.summary.total_current|money }}</div></div></div>
+    <div class="col-md-3"><div class="fl-card p-3"><div class="small text-body-secondary">Total P&amp;L</div><div class="fw-bold fs-5 {% if report.investments.summary.total_pnl >= 0 %}text-success{% else %}text-danger{% endif %}">{{ report.investments.summary.total_pnl|money }}</div></div></div>
+    <div class="col-md-3"><div class="fl-card p-3"><div class="small text-body-secondary">Return %</div><div class="fw-bold fs-5">{{ report.investments.summary.total_return_percent }}%</div></div></div>
+  </div>
+  <div class="fl-card">
+    <div class="table-responsive">
+      <table class="table small">
+        <thead><tr><th>Holding</th><th>Category</th><th class="text-end">Invested</th><th class="text-end">Current Est.</th><th class="text-end">P&amp;L</th><th class="text-end">Return %</th></tr></thead>
+        <tbody>
+          {% for i in report.investments['items'] %}
+          <tr><td class="fw-semibold">{{ i.name }}</td><td>{{ i.category }}</td><td class="text-end">{{ i.invested_amount|money }}</td><td class="text-end">{{ i.current_value|money }}</td><td class="text-end {% if i.profit_loss >= 0 %}text-success{% else %}text-danger{% endif %}">{{ i.profit_loss|money }}</td><td class="text-end">{{ i.return_percent }}%</td></tr>
+          {% else %}<tr><td colspan="6" class="text-center py-4 text-body-secondary">No investments recorded.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+{% else %}
+  <div class="row g-3 mb-4">
+    <div class="col-md-3"><div class="fl-card p-3"><div class="small text-body-secondary">Total Income</div><div class="fw-bold fs-5 text-success tabular-nums">{{ report.summary.total_income|money }}</div></div></div>
+    <div class="col-md-3"><div class="fl-card p-3"><div class="small text-body-secondary">Total Expense</div><div class="fw-bold fs-5 text-danger tabular-nums">{{ report.summary.total_expense|money }}</div></div></div>
+    <div class="col-md-3"><div class="fl-card p-3"><div class="small text-body-secondary">Net Cash Flow</div><div class="fw-bold fs-5 tabular-nums">{{ report.summary.net_savings|money }}</div></div></div>
+    <div class="col-md-3"><div class="fl-card p-3"><div class="small text-body-secondary">Transactions</div><div class="fw-bold fs-5">{{ report.summary.transaction_count }}</div></div></div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-lg-7">
+      <div class="fl-card h-100">
+        <div class="fl-card-header"><h6 class="mb-0 fw-bold">Annual Income vs Expense Trend ({{ selected_year }})</h6></div>
+        <div class="fl-card-body"><div class="fl-chart-wrap-sm"><canvas id="reportTrendChart"></canvas></div></div>
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <div class="fl-card h-100">
+        <div class="fl-card-header"><h6 class="mb-0 fw-bold">Category Breakdown</h6></div>
+        <div class="table-responsive" style="max-height:260px; overflow-y:auto;">
+          <table class="table small mb-0">
+            <thead><tr><th>Category</th><th>Type</th><th class="text-end">Count</th><th class="text-end">Total</th></tr></thead>
+            <tbody>
+              {% for c in report.categories %}
+              <tr>
+                <td><span class="fl-cat-dot me-1" style="background:{{ c.color }};"></span>{{ c.category_name }}</td>
+                <td>{{ c.type|title }}</td>
+                <td class="text-end">{{ c.count }}</td>
+                <td class="text-end fw-semibold tabular-nums">{{ c.total|money }}</td>
+              </tr>
+              {% else %}<tr><td colspan="4" class="text-center py-3 text-body-secondary">No data in range.</td></tr>{% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="fl-card">
+    <div class="fl-card-header"><h6 class="mb-0 fw-bold">Transactions in Report</h6></div>
+    <div class="table-responsive">
+      <table class="table small table-hover">
+        <thead><tr><th>Date</th><th>Type</th><th>Title</th><th>Category</th><th>Method</th><th class="text-end">Amount</th></tr></thead>
+        <tbody>
+          {% for t in report.transactions %}
+          <tr>
+            <td class="text-nowrap">{{ t.transaction_date|fdate }}</td>
+            <td><span class="badge {% if t.type == 'income' %}text-bg-success{% else %}text-bg-danger{% endif %}">{{ t.type|title }}</span></td>
+            <td class="fw-semibold">{{ t.title }}</td>
+            <td>{{ t.category_name }}</td>
+            <td>{{ t.payment_method }}</td>
+            <td class="text-end fw-semibold tabular-nums">{{ t.amount|money }}</td>
+          </tr>
+          {% else %}<tr><td colspan="6" class="text-center py-4 text-body-secondary">No transactions found in this period.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if selected_type not in ('savings', 'investment') %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const trend = {{ report.trend|tojson }};
+  let ch;
+  function draw() {
+    const el = document.getElementById("reportTrendChart");
+    if (!el || !window.Chart) return;
+    const t = window.FinLedger.getThemeColors();
+    Chart.defaults.color = t.text;
+    if (ch) ch.destroy();
+    ch = new Chart(el, {
+      type: "bar",
+      data: {
+        labels: trend.labels,
+        datasets: [
+          { label: "Income", data: trend.income, backgroundColor: "rgba(16,185,129,0.85)", borderRadius: 5 },
+          { label: "Expense", data: trend.expense, backgroundColor: "rgba(239,68,68,0.82)", borderRadius: 5 }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grid: { color: t.grid } } } }
+    });
+  }
+  draw();
+  document.addEventListener("fl:theme-changed", draw);
+});
+</script>
+{% endif %}
+{% endblock %}

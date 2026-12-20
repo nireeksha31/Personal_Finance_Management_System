@@ -1,0 +1,9 @@
+Date,Description,Debit,Credit,Payment Method
+2026-12-01,ACME Payroll Salary Credit,,85000.00,Bank Transfer
+2026-12-02,Apartment Rent Transfer,22000.00,,Bank Transfer
+2026-12-03,BigBasket Grocery Order,3240.50,,UPI
+2026-12-04,Swiggy Food Delivery,680.00,,UPI
+2026-12-05,Nifty 50 Mutual Fund SIP,10000.00,,Auto Debit
+2026-12-06,Uber Airport Ride,890.00,,Credit Card
+2026-12-07,Netflix Monthly Subscription,649.00,,Credit Card
+2026-12-08,Cashback Refund Amazon,,450.00,Credit Card

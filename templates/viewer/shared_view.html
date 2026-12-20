@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}Shared {{ section|title }}{% endblock %}
+{% block page_title %}{{ grant.owner_name }} — {{ section|title }} (Read-Only){% endblock %}
+{% block page_subtitle %}<div class="text-body-secondary small">Explicitly shared read-only view</div>{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap gap-2 mb-3">
+  <a href="{{ url_for('viewer.dashboard') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>All Shared Accounts</a>
+  <span class="badge text-bg-info text-dark align-self-center px-3 py-2"><i class="bi bi-eye me-1"></i>Read-Only View</span>
+</div>
+
+{% if section == 'dashboard' %}
+  <div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3"><div class="fl-card fl-kpi"><div class="fl-kpi-label">Monthly Income</div><div class="fl-kpi-value text-success">{{ payload.kpis.month_income|money(owner_currency) }}</div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="fl-card fl-kpi"><div class="fl-kpi-label">Monthly Expenses</div><div class="fl-kpi-value text-danger">{{ payload.kpis.month_expenses|money(owner_currency) }}</div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="fl-card fl-kpi"><div class="fl-kpi-label">Current Balance</div><div class="fl-kpi-value">{{ payload.kpis.current_balance|money(owner_currency) }}</div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="fl-card fl-kpi"><div class="fl-kpi-label">Monthly Savings</div><div class="fl-kpi-value text-info">{{ payload.kpis.month_savings|money(owner_currency) }}</div></div></div>
+  </div>
+  <div class="fl-card">
+    <div class="fl-card-header"><h5 class="h6 mb-0 fw-bold">Recent Transactions</h5></div>
+    <div class="table-responsive">
+      <table class="table small">
+        <thead><tr><th>Date</th><th>Title</th><th>Category</th><th class="text-end">Amount</th></tr></thead>
+        <tbody>
+          {% for tx in payload.recent_transactions %}
+          <tr>
+            <td>{{ tx.transaction_date|fdate }}</td>
+            <td class="fw-semibold">{{ tx.title }}</td>
+            <td>{{ tx.category_name }}</td>
+            <td class="text-end fw-semibold {% if tx.type == 'income' %}text-success{% else %}text-danger{% endif %}">{{ tx.amount|money(owner_currency) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+{% elif section == 'transactions' %}
+  <div class="fl-card">
+    <div class="table-responsive">
+      <table class="table small">
+        <thead><tr><th>Date</th><th>Type</th><th>Title</th><th>Category</th><th>Method</th><th class="text-end">Amount</th></tr></thead>
+        <tbody>
+          {% for tx in payload['items'] %}
+          <tr>
+            <td>{{ tx.transaction_date|fdate }}</td>
+            <td><span class="badge {% if tx.type == 'income' %}text-bg-success{% else %}text-bg-danger{% endif %}">{{ tx.type|title }}</span></td>
+            <td class="fw-semibold">{{ tx.title }}</td>
+            <td>{{ tx.category_name }}</td>
+            <td>{{ tx.payment_method }}</td>
+            <td class="text-end fw-semibold">{{ tx.amount|money(owner_currency) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+{% elif section == 'budgets' %}
+  <div class="row g-3">
+    {% for b in payload['items'] %}
+    <div class="col-md-6">
+      <div class="fl-card p-3">
+        <div class="d-flex justify-content-between mb-1"><span class="fw-bold">{{ b.name }}</span><span class="small">{{ b.percent }}%</span></div>
+        <div class="progress mb-2" style="height:8px;"><div class="progress-bar {% if b.state == 'exceeded' %}bg-danger{% elif b.state == 'warning' %}bg-warning{% else %}bg-success{% endif %}" style="width:{{ [b.percent, 100]|min }}%;"></div></div>
+        <div class="small text-body-secondary">Spent {{ b.spent|money(owner_currency) }} / {{ b.amount|money(owner_currency) }}</div>
+      </div>
+    </div>
+    {% else %}
+    <div class="col-12"><div class="fl-card p-4 text-center text-body-secondary">No budgets for this month.</div></div>
+    {% endfor %}
+  </div>
+
+{% elif section == 'goals' %}
+  <div class="row g-3">
+    {% for g in payload['items'] %}
+    <div class="col-md-6">
+      <div class="fl-card p-3">
+        <div class="d-flex justify-content-between mb-1"><span class="fw-bold">{{ g.name }}</span><span class="badge text-bg-secondary">{{ g.status|title }}</span></div>
+        <div class="progress mb-2" style="height:8px;"><div class="progress-bar bg-success" style="width:{{ g.percent }}%;"></div></div>
+        <div class="small text-body-secondary">{{ g.current_saved_amount|money(owner_currency) }} of {{ g.target_amount|money(owner_currency) }} ({{ g.percent }}%)</div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+{% elif section == 'investments' %}
+  <div class="fl-card">
+    <div class="table-responsive">
+      <table class="table small">
+        <thead><tr><th>Name</th><th>Category</th><th class="text-end">Invested</th><th class="text-end">Current Est.</th><th class="text-end">P&amp;L</th></tr></thead>
+        <tbody>
+          {% for i in payload['items'] %}
+          <tr><td class="fw-semibold">{{ i.name }}</td><td>{{ i.category }}</td><td class="text-end">{{ i.invested_amount|money(owner_currency) }}</td><td class="text-end">{{ i.current_value|money(owner_currency) }}</td><td class="text-end {% if i.profit_loss >= 0 %}text-success{% else %}text-danger{% endif %}">{{ i.profit_loss|money(owner_currency) }} ({{ i.return_percent }}%)</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+{% elif section == 'insurance' %}
+  <div class="fl-card">
+    <div class="table-responsive">
+      <table class="table small">
+        <thead><tr><th>Policy</th><th>Provider</th><th>Type</th><th class="text-end">Premium</th><th>Renewal</th></tr></thead>
+        <tbody>
+          {% for p in payload['items'] %}
+          <tr><td class="fw-semibold">{{ p.policy_name }}</td><td>{{ p.provider }}</td><td>{{ p.insurance_type }}</td><td class="text-end">{{ p.premium_amount|money(owner_currency) }}</td><td>{{ p.renewal_date|fdate }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+{% elif section == 'reports' %}
+  <div class="row g-3 mb-3">
+    <div class="col-md-4"><div class="fl-card p-3"><div class="small text-body-secondary">Total Income</div><div class="fw-bold fs-5 text-success">{{ payload.summary.total_income|money(owner_currency) }}</div></div></div>
+    <div class="col-md-4"><div class="fl-card p-3"><div class="small text-body-secondary">Total Expense</div><div class="fw-bold fs-5 text-danger">{{ payload.summary.total_expense|money(owner_currency) }}</div></div></div>
+    <div class="col-md-4"><div class="fl-card p-3"><div class="small text-body-secondary">Net Savings</div><div class="fw-bold fs-5">{{ payload.summary.net_savings|money(owner_currency) }}</div></div></div>
+  </div>
+  <div class="fl-card">
+    <div class="table-responsive">
+      <table class="table small">
+        <thead><tr><th>Category</th><th>Type</th><th class="text-end">Total</th></tr></thead>
+        <tbody>
+          {% for c in payload.categories %}
+          <tr><td>{{ c.category_name }}</td><td>{{ c.type|title }}</td><td class="text-end fw-semibold">{{ c.total|money(owner_currency) }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

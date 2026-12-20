@@ -1,0 +1,13 @@
+{% extends "auth_base.html" %}
+{% block title %}403 Forbidden{% endblock %}
+{% block content %}
+<div class="py-4">
+  <div class="fl-kpi-icon fl-icon-danger mb-3"><i class="bi bi-shield-x fs-4"></i></div>
+  <span class="badge text-bg-danger mb-2">403 Forbidden</span>
+  <h3 class="fw-bold mb-2">Access Denied</h3>
+  <p class="text-body-secondary mb-4">
+    You do not have permission to access this resource. Role-based access controls protect private financial records and administrative pages.
+  </p>
+  <a href="{{ role_home_url }}" class="btn btn-primary"><i class="bi bi-house me-1"></i>Back to My Dashboard</a>
+</div>
+{% endblock %}

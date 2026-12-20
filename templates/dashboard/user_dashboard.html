@@ -1,0 +1,276 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Financial Dashboard{% endblock %}
+{% block page_subtitle %}<div class="text-body-secondary small">Overview for {{ selected_month_name }} {{ selected_year }}</div>{% endblock %}
+
+{% block content %}
+<!-- Period Selector -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <form id="dashboardPeriodForm" class="d-flex flex-wrap align-items-center gap-2" method="GET" action="{{ url_for('dashboard.index') }}">
+    <select id="dashMonth" name="month" class="form-select form-select-sm" style="width:auto;">
+      {% for num, label in months %}
+        <option value="{{ num }}" {% if num == selected_month %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <select id="dashYear" name="year" class="form-select form-select-sm" style="width:auto;">
+      {% for y in years %}
+        <option value="{{ y }}" {% if y == selected_year %}selected{% endif %}>{{ y }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-funnel me-1"></i>Apply Period</button>
+  </form>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('statements.upload') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-upload me-1"></i>Import CSV</a>
+    <a href="{{ url_for('reports.index') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-file-earmark-bar-graph me-1"></i>Reports</a>
+  </div>
+</div>
+
+<!-- Top KPI Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="fl-card fl-kpi">
+      <div class="d-flex justify-content-between align-items-start gap-2">
+        <div>
+          <div class="fl-kpi-label">Monthly Income</div>
+          <div class="fl-kpi-value text-success mt-1" id="kpiMonthIncome">{{ data.kpis.month_income|money }}</div>
+          <div class="small text-body-secondary mt-1">All-time: {{ data.kpis.total_income|money }}</div>
+        </div>
+        <div class="fl-kpi-icon fl-icon-success"><i class="bi bi-arrow-down-left-circle"></i></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="fl-card fl-kpi">
+      <div class="d-flex justify-content-between align-items-start gap-2">
+        <div>
+          <div class="fl-kpi-label">Monthly Expenses</div>
+          <div class="fl-kpi-value text-danger mt-1" id="kpiMonthExpenses">{{ data.kpis.month_expenses|money }}</div>
+          <div class="small text-body-secondary mt-1">All-time: {{ data.kpis.total_expenses|money }}</div>
+        </div>
+        <div class="fl-kpi-icon fl-icon-danger"><i class="bi bi-arrow-up-right-circle"></i></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="fl-card fl-kpi">
+      <div class="d-flex justify-content-between align-items-start gap-2">
+        <div>
+          <div class="fl-kpi-label">Current Balance</div>
+          <div class="fl-kpi-value mt-1" id="kpiBalance">{{ data.kpis.current_balance|money }}</div>
+          <div class="small text-body-secondary mt-1">Net across all accounts</div>
+        </div>
+        <div class="fl-kpi-icon fl-icon-primary"><i class="bi bi-wallet2"></i></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="fl-card fl-kpi">
+      <div class="d-flex justify-content-between align-items-start gap-2">
+        <div>
+          <div class="fl-kpi-label">Monthly Savings</div>
+          <div class="fl-kpi-value text-info mt-1" id="kpiMonthSavings">{{ data.kpis.month_savings|money }}</div>
+          <div class="small text-body-secondary mt-1" id="kpiSavingsRate">{{ data.kpis.savings_rate }}% rate</div>
+        </div>
+        <div class="fl-kpi-icon fl-icon-info"><i class="bi bi-piggy-bank"></i></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Secondary Summary Strip -->
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="fl-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="small fw-semibold text-body-secondary">Monthly Budget Status</span>
+        <span class="badge {% if data.kpis.budget_used_pct >= 100 %}text-bg-danger{% elif data.kpis.budget_used_pct >= 80 %}text-bg-warning{% else %}text-bg-success{% endif %}" id="kpiBudgetUsed">{{ data.kpis.budget_used_pct }}%</span>
+      </div>
+      <div class="small fw-semibold mb-2 tabular-nums" id="kpiBudgetSub">{{ data.kpis.budget_spent|money }} of {{ data.kpis.budget_total|money }}</div>
+      <div class="progress" style="height: 8px;">
+        <div class="progress-bar {% if data.kpis.budget_used_pct >= 100 %}bg-danger{% elif data.kpis.budget_used_pct >= 80 %}bg-warning{% else %}bg-success{% endif %}" id="kpiBudgetBar" style="width: {{ [data.kpis.budget_used_pct, 100]|min }}%;"></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="fl-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="small fw-semibold text-body-secondary">Investments (Manual Est.)</span>
+        <a href="{{ url_for('investments.index') }}" class="small text-decoration-none">View</a>
+      </div>
+      <div class="fw-bold fs-5 tabular-nums">{{ data.kpis.investment_value|money }}</div>
+      <div class="small {% if data.kpis.investment_pnl >= 0 %}text-success{% else %}text-danger{% endif %} tabular-nums">
+        P&amp;L: {{ data.kpis.investment_pnl|money }} (Invested {{ data.kpis.invested_total|money }})
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="fl-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="small fw-semibold text-body-secondary">Reminders &amp; Goals</span>
+        <a href="{{ url_for('reminders.index') }}" class="small text-decoration-none">Manage</a>
+      </div>
+      <div class="d-flex align-items-center gap-3 mt-1">
+        <div>
+          <div class="fw-bold fs-5">{{ data.kpis.pending_reminders }}</div>
+          <div class="small text-body-secondary">Pending</div>
+        </div>
+        <div>
+          <div class="fw-bold fs-5 {% if data.kpis.overdue_reminders > 0 %}text-danger{% endif %}">{{ data.kpis.overdue_reminders }}</div>
+          <div class="small text-body-secondary">Overdue</div>
+        </div>
+        <div class="ms-auto text-end">
+          <div class="fw-bold fs-5 text-success">{{ data.kpis.goals_progress_pct }}%</div>
+          <div class="small text-body-secondary">Goals Progress</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row 1 -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-8">
+    <div class="fl-card h-100">
+      <div class="fl-card-header">
+        <h5 class="h6 mb-0 fw-bold"><i class="bi bi-bar-chart-fill me-2 text-primary"></i>Income vs Expenses ({{ selected_year }})</h5>
+      </div>
+      <div class="fl-card-body">
+        <div class="fl-chart-wrap"><canvas id="incomeVsExpenseChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="fl-card h-100">
+      <div class="fl-card-header">
+        <h5 class="h6 mb-0 fw-bold"><i class="bi bi-pie-chart-fill me-2 text-danger"></i>Expense Breakdown</h5>
+      </div>
+      <div class="fl-card-body">
+        <div class="fl-chart-wrap"><canvas id="categoryExpenseChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row 2 -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-7">
+    <div class="fl-card h-100">
+      <div class="fl-card-header">
+        <h5 class="h6 mb-0 fw-bold"><i class="bi bi-graph-up me-2 text-primary"></i>Daily Expense Trend ({{ selected_month_name }})</h5>
+      </div>
+      <div class="fl-card-body">
+        <div class="fl-chart-wrap-sm"><canvas id="monthlyExpenseLineChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="fl-card h-100">
+      <div class="fl-card-header">
+        <h5 class="h6 mb-0 fw-bold"><i class="bi bi-trophy-fill me-2 text-success"></i>Savings Goals Progress</h5>
+        <a href="{{ url_for('goals.index') }}" class="small text-decoration-none">All Goals</a>
+      </div>
+      <div class="fl-card-body">
+        <div class="fl-chart-wrap-sm"><canvas id="savingsProgressChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Bottom Row: Recent Transactions + Income Breakdown & Budgets -->
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="fl-card h-100">
+      <div class="fl-card-header">
+        <h5 class="h6 mb-0 fw-bold"><i class="bi bi-clock-history me-2 text-info"></i>Recent Transactions</h5>
+        <a href="{{ url_for('transactions.index') }}" class="small text-decoration-none">View All</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Title</th>
+              <th>Category</th>
+              <th class="text-end">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for tx in data.recent_transactions %}
+            <tr>
+              <td class="small text-body-secondary text-nowrap">{{ tx.transaction_date|fdate }}</td>
+              <td>
+                <div class="fw-semibold small">{{ tx.title }}</div>
+                <div class="text-body-secondary" style="font-size:0.74rem;">{{ tx.payment_method }}</div>
+              </td>
+              <td>
+                <span class="d-inline-flex align-items-center gap-1 small">
+                  <span class="fl-cat-dot" style="background: {{ tx.category_color }};"></span>
+                  {{ tx.category_name }}
+                </span>
+              </td>
+              <td class="text-end fw-semibold tabular-nums {% if tx.type == 'income' %}text-success{% else %}text-danger{% endif %}">
+                {% if tx.type == 'income' %}+{% else %}-{% endif %}{{ tx.amount|money }}
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="text-center py-4 text-body-secondary small">No transactions yet. Add income or expenses to get started.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="fl-card mb-3">
+      <div class="fl-card-header">
+        <h5 class="h6 mb-0 fw-bold"><i class="bi bi-cash-stack me-2 text-success"></i>Income Breakdown</h5>
+      </div>
+      <div class="fl-card-body py-2">
+        {% for item in data.income_breakdown %}
+        <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+          <span class="d-flex align-items-center gap-2 small fw-medium">
+            <span class="fl-cat-dot" style="background: {{ item.color }};"></span>{{ item.name }}
+          </span>
+          <span class="fw-semibold small text-success tabular-nums">{{ item.total|money }}</span>
+        </div>
+        {% else %}
+        <div class="py-3 text-center small text-body-secondary">No income recorded for this month.</div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="fl-card">
+      <div class="fl-card-header">
+        <h5 class="h6 mb-0 fw-bold"><i class="bi bi-speedometer me-2 text-warning"></i>Active Budgets</h5>
+        <a href="{{ url_for('budgets.index') }}" class="small text-decoration-none">Manage</a>
+      </div>
+      <div class="fl-card-body py-2">
+        {% for b in data.budgets[:5] %}
+        <div class="py-2 border-bottom">
+          <div class="d-flex justify-content-between small mb-1">
+            <span class="fw-semibold">{{ b.name }}</span>
+            <span class="tabular-nums {% if b.percent >= 100 %}text-danger fw-bold{% elif b.percent >= 80 %}text-warning{% endif %}">{{ b.percent }}%</span>
+          </div>
+          <div class="progress" style="height:6px;">
+            <div class="progress-bar {% if b.percent >= 100 %}bg-danger{% elif b.percent >= 80 %}bg-warning{% else %}bg-success{% endif %}" style="width:{{ [b.percent, 100]|min }}%;"></div>
+          </div>
+        </div>
+        {% else %}
+        <div class="py-3 text-center small text-body-secondary">No budgets set for this month.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const initialData = {{ data|tojson }};
+    window.renderFinLedgerDashboard(initialData, "{{ currency_sym }}", "{{ url_for('dashboard.api_data') }}");
+  });
+</script>
+{% endblock %}

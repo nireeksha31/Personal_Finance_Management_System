@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}User Details{% endblock %}
+{% block page_title %}Account Details: {{ target.full_name }}{% endblock %}
+{% block content %}
+<div class="mb-3"><a href="{{ url_for('admin.users') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back to Users</a></div>
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="fl-card">
+      <div class="fl-card-header">
+        <h5 class="h6 mb-0 fw-bold">Profile Metadata</h5>
+        {% if target.is_active %}<span class="badge text-bg-success">Active</span>{% else %}<span class="badge text-bg-danger">Inactive</span>{% endif %}
+      </div>
+      <div class="fl-card-body small">
+        <dl class="row mb-3">
+          <dt class="col-5 text-body-secondary">Username</dt><dd class="col-7 fw-semibold">@{{ target.username }}</dd>
+          <dt class="col-5 text-body-secondary">Email</dt><dd class="col-7">{{ target.email }}</dd>
+          <dt class="col-5 text-body-secondary">Phone</dt><dd class="col-7">{{ target.phone or '—' }}</dd>
+          <dt class="col-5 text-body-secondary">Role</dt><dd class="col-7">{{ target.role_display_name }}</dd>
+          <dt class="col-5 text-body-secondary">Created</dt><dd class="col-7">{{ target.created_at|fdate }}</dd>
+          <dt class="col-5 text-body-secondary">Last Login</dt><dd class="col-7">{{ target.last_login_at|fdate }}</dd>
+          <dt class="col-5 text-body-secondary">CSV Imports</dt><dd class="col-7">{{ target.import_count }}</dd>
+          <dt class="col-5 text-body-secondary">Share Links</dt><dd class="col-7">{{ target.shared_grants_count }}</dd>
+        </dl>
+        <div class="alert alert-light border small mb-0"><i class="bi bi-lock me-1"></i>Private financial balances, transactions, budgets, and goals are intentionally hidden from administrator views.</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="fl-card">
+      <div class="fl-card-header"><h5 class="h6 mb-0 fw-bold">Account Audit History</h5></div>
+      <div class="table-responsive">
+        <table class="table table-hover small">
+          <thead><tr><th>Date</th><th>Action</th><th>Details</th></tr></thead>
+          <tbody>
+            {% for log in target.audit_history %}
+            <tr>
+              <td class="text-nowrap text-body-secondary">{{ log.created_at|fdate }}</td>
+              <td><span class="badge text-bg-light border">{{ log.action }}</span></td>
+              <td>{{ log.details }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="text-center py-4 text-body-secondary">No audit events for this user.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

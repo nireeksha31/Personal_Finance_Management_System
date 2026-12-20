@@ -1,0 +1,10 @@
+{% extends "auth_base.html" %}
+{% block title %}400 Bad Request{% endblock %}
+{% block content %}
+<div class="py-4">
+  <span class="badge text-bg-warning mb-2">Error 400</span>
+  <h3 class="fw-bold mb-2">Bad Request</h3>
+  <p class="text-body-secondary mb-4">The request could not be processed. Please refresh the page and submit the form again.</p>
+  <a href="{{ role_home_url }}" class="btn btn-primary"><i class="bi bi-arrow-left me-1"></i>Return Home</a>
+</div>
+{% endblock %}

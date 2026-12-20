@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}Income Allocation{% endblock %}
+{% block page_title %}Income Allocation Planner{% endblock %}
+{% block page_subtitle %}<div class="text-body-secondary small">Divide income across Needs, Wants, Savings, Investments &amp; Other ({{ selected_month_name }} {{ selected_year }})</div>{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <form class="d-flex gap-2" method="GET" action="{{ url_for('allocations.index') }}">
+    <select name="month" class="form-select form-select-sm" style="width:auto;">
+      {% for num, label in months %}<option value="{{ num }}" {% if num == selected_month %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <select name="year" class="form-select form-select-sm" style="width:auto;">
+      {% for y in years %}<option value="{{ y }}" {% if y == selected_year %}selected{% endif %}>{{ y }}</option>{% endfor %}
+    </select>
+    <button class="btn btn-sm btn-outline-primary" type="submit">Apply</button>
+  </form>
+  <div class="d-flex flex-wrap gap-2">
+    <form method="POST" action="{{ url_for('allocations.save') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="preset" value="50_30_20_pure"><button class="btn btn-sm btn-outline-primary" type="submit">50 / 30 / 20 Preset</button></form>
+    <form method="POST" action="{{ url_for('allocations.save') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="preset" value="50_30_20"><button class="btn btn-sm btn-outline-info" type="submit">50 / 30 / 12 / 8 Preset</button></form>
+    <form method="POST" action="{{ url_for('allocations.save') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="preset" value="60_20_20"><button class="btn btn-sm btn-outline-secondary" type="submit">60 / 20 / 20 Preset</button></form>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-5">
+    <div class="fl-card h-100">
+      <div class="fl-card-header">
+        <h5 class="h6 mb-0 fw-bold">Customize Split</h5>
+        <span id="allocTotalPct" class="badge text-bg-success fs-6">{{ '%.1f'|format(data.total_percentage) }}%</span>
+      </div>
+      <div class="fl-card-body">
+        <div class="small text-body-secondary mb-3">Based on {{ selected_month_name }} income: <strong class="text-success">{{ data.monthly_income|money }}</strong></div>
+        <form method="POST" action="{{ url_for('allocations.save') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          {% for b in data.buckets %}
+          <div class="mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <label class="small fw-semibold d-flex align-items-center gap-2"><span class="fl-cat-dot" style="background:{{ b.color }};"></span>{{ b.bucket_name }}</label>
+              <div class="input-group input-group-sm" style="width:110px;">
+                <input type="number" step="0.5" min="0" max="100" class="form-control text-end js-alloc-pct" name="pct_{{ b.bucket_key }}" value="{{ b.percentage }}">
+                <span class="input-group-text">%</span>
+              </div>
+            </div>
+            <div class="text-body-secondary" style="font-size:0.74rem;">{{ b.description }}</div>
+          </div>
+          {% endfor %}
+          <button id="allocSaveBtn" class="btn btn-primary w-100 mt-2" type="submit"><i class="bi bi-save me-1"></i>Save Allocation Rules</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="row g-3">
+      <div class="col-md-6">
+        <div class="fl-card h-100">
+          <div class="fl-card-header"><h6 class="mb-0 fw-bold">Planned Allocation</h6></div>
+          <div class="fl-card-body"><div class="fl-chart-wrap-sm"><canvas id="allocPlannedChart"></canvas></div></div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="fl-card h-100">
+          <div class="fl-card-header"><h6 class="mb-0 fw-bold">Planned vs Actual</h6></div>
+          <div class="fl-card-body"><div class="fl-chart-wrap-sm"><canvas id="allocActualChart"></canvas></div></div>
+        </div>
+      </div>
+      <div class="col-12">
+        <div class="fl-card">
+          <div class="table-responsive">
+            <table class="table small align-middle mb-0">
+              <thead><tr><th>Bucket</th><th class="text-end">Target %</th><th class="text-end">Planned</th><th class="text-end">Actual</th><th class="text-end">Variance</th></tr></thead>
+              <tbody>
+                {% for b in data.buckets %}
+                <tr>
+                  <td class="fw-semibold"><span class="fl-cat-dot me-2" style="background:{{ b.color }};"></span>{{ b.bucket_name }}</td>
+                  <td class="text-end">{{ b.percentage }}%</td>
+                  <td class="text-end tabular-nums">{{ b.planned_amount|money }}</td>
+                  <td class="text-end tabular-nums fw-semibold">{{ b.actual_amount|money }}</td>
+                  <td class="text-end tabular-nums {% if b.difference < 0 %}text-danger{% else %}text-success{% endif %}">{{ b.difference|money }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const buckets = {{ data.buckets|tojson }};
+  let c1, c2;
+  function draw() {
+    if (!window.Chart) return;
+    const t = window.FinLedger.getThemeColors();
+    Chart.defaults.color = t.text;
+    const el1 = document.getElementById("allocPlannedChart");
+    const el2 = document.getElementById("allocActualChart");
+    if (c1) c1.destroy();
+    if (c2) c2.destroy();
+    c1 = new Chart(el1, {
+      type: "doughnut",
+      data: { labels: buckets.map(b => b.bucket_name), datasets: [{ data: buckets.map(b => b.percentage), backgroundColor: buckets.map(b => b.color), borderColor: t.border, borderWidth: 2 }] },
+      options: { responsive: true, maintainAspectRatio: false, cutout: "62%", plugins: { legend: { position: "bottom" } } }
+    });
+    c2 = new Chart(el2, {
+      type: "bar",
+      data: {
+        labels: buckets.map(b => b.bucket_name),
+        datasets: [
+          { label: "Planned", data: buckets.map(b => b.planned_amount), backgroundColor: "rgba(79,70,229,0.8)", borderRadius: 5 },
+          { label: "Actual", data: buckets.map(b => b.actual_amount), backgroundColor: "rgba(16,185,129,0.85)", borderRadius: 5 }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grid: { color: t.grid } } } }
+    });
+  }
+  draw();
+  document.addEventListener("fl:theme-changed", draw);
+});
+</script>
+{% endblock %}

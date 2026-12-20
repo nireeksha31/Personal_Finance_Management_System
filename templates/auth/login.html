@@ -1,0 +1,45 @@
+{% extends "auth_base.html" %}
+{% block title %}Sign In{% endblock %}
+{% block content %}
+<h3 class="fw-bold mb-1">Welcome back</h3>
+<p class="text-body-secondary small mb-4">Sign in to access your personal finance workspace.</p>
+
+<form method="POST" action="{{ url_for('auth.login', next=request.args.get('next')) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="mb-3">
+    <label for="identifier" class="form-label small fw-semibold">Username or Email</label>
+    <div class="input-group">
+      <span class="input-group-text"><i class="bi bi-person"></i></span>
+      <input type="text" class="form-control" id="identifier" name="identifier" value="{{ identifier or '' }}" placeholder="Enter username or email" required autofocus>
+    </div>
+  </div>
+  <div class="mb-3">
+    <div class="d-flex justify-content-between align-items-center">
+      <label for="password" class="form-label small fw-semibold">Password</label>
+      <a href="{{ url_for('auth.forgot_password') }}" class="small text-decoration-none">Forgot password?</a>
+    </div>
+    <div class="input-group">
+      <span class="input-group-text"><i class="bi bi-lock"></i></span>
+      <input type="password" class="form-control" id="password" name="password" placeholder="Enter your password" required>
+    </div>
+  </div>
+  <div class="form-check mb-4">
+    <input class="form-check-input" type="checkbox" id="remember" name="remember">
+    <label class="form-check-label small" for="remember">Keep me signed in on this device</label>
+  </div>
+  <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">
+    <i class="bi bi-box-arrow-in-right me-1"></i> Sign In
+  </button>
+</form>
+
+{% if allow_registration %}
+<p class="text-center small text-body-secondary mt-3 mb-3">
+  Don't have an account? <a href="{{ url_for('auth.register') }}" class="fw-semibold text-decoration-none">Create an account</a>
+</p>
+{% endif %}
+
+<div class="border rounded-3 p-3 bg-body-tertiary small mt-3">
+  <div class="fw-semibold mb-1"><i class="bi bi-info-circle me-1 text-primary"></i>First-time setup</div>
+  <div class="text-body-secondary">On a new installation, demo account credentials are generated locally in <code>instance/.demo_credentials</code>. Keep that file private.</div>
+</div>
+{% endblock %}

@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}Insurance Management{% endblock %}
+{% block page_title %}Insurance Policies{% endblock %}
+{% block page_subtitle %}<div class="text-body-secondary small">Manage coverage, policy numbers, premiums, and upcoming renewal dates</div>{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-md-3"><div class="fl-card p-3"><div class="fl-kpi-label">Active Policies</div><div class="fl-kpi-value mt-1">{{ data.summary.active_count }}</div></div></div>
+  <div class="col-md-3"><div class="fl-card p-3"><div class="fl-kpi-label">Total Sum Assured</div><div class="fl-kpi-value text-primary mt-1">{{ data.summary.total_cover|money }}</div></div></div>
+  <div class="col-md-3"><div class="fl-card p-3"><div class="fl-kpi-label">Annualized Premium</div><div class="fl-kpi-value text-danger mt-1">{{ data.summary.annual_premium|money }}</div></div></div>
+  <div class="col-md-3"><div class="fl-card p-3"><div class="fl-kpi-label">Renewals (&le; 30 Days)</div><div class="fl-kpi-value {% if data.summary.upcoming_renewals > 0 %}text-warning{% endif %} mt-1">{{ data.summary.upcoming_renewals }}</div></div></div>
+</div>
+
+<div class="fl-card">
+  <div class="fl-card-header">
+    <h5 class="h6 mb-0 fw-bold">Your Policies</h5>
+    <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addPolicyModal"><i class="bi bi-plus-lg me-1"></i>Add Policy</button>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle small">
+      <thead><tr><th>Policy</th><th>Provider / No.</th><th>Type</th><th class="text-end">Premium</th><th>Renewal</th><th>Expiry</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+      <tbody>
+        {% for p in data['items'] %}
+        <tr>
+          <td><div class="fw-semibold">{{ p.policy_name }}</div>{% if p.sum_assured > 0 %}<div class="text-body-secondary">Cover: {{ p.sum_assured|money }}</div>{% endif %}</td>
+          <td><div>{{ p.provider }}</div><div class="text-body-secondary"><code>{{ p.policy_number }}</code></div></td>
+          <td><span class="badge text-bg-light border">{{ p.insurance_type }}</span></td>
+          <td class="text-end tabular-nums"><div class="fw-semibold">{{ p.premium_amount|money }}</div><div class="text-body-secondary">{{ p.payment_frequency }}</div></td>
+          <td class="text-nowrap">
+            {{ p.renewal_date|fdate }}
+            {% if p.status == 'active' and p.days_to_renewal is not none %}
+              {% if p.days_to_renewal < 0 %}<div><span class="badge text-bg-danger">Overdue</span></div>
+              {% elif p.days_to_renewal <= 30 %}<div><span class="badge text-bg-warning">In {{ p.days_to_renewal }}d</span></div>{% endif %}
+            {% endif %}
+          </td>
+          <td class="text-nowrap text-body-secondary">{{ p.expiry_date|fdate }}</td>
+          <td><span class="badge {% if p.status == 'active' %}text-bg-success{% else %}text-bg-secondary{% endif %}">{{ p.status|title }}</span></td>
+          <td class="text-end text-nowrap">
+            <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editPolicyModal"
+              data-populate='{{ {"_action": url_for("insurance.edit", policy_id=p.id), "provider": p.provider, "policy_name": p.policy_name, "policy_number": p.policy_number, "insurance_type": p.insurance_type, "sum_assured": p.sum_assured, "premium_amount": p.premium_amount, "payment_frequency": p.payment_frequency, "start_date": p.start_date, "renewal_date": p.renewal_date or "", "expiry_date": p.expiry_date, "status": p.status, "notes": p.notes}|tojson }}'>
+              <i class="bi bi-pencil"></i>
+            </button>
+            <form method="POST" action="{{ url_for('insurance.delete', policy_id=p.id) }}" class="d-inline" data-confirm="Delete policy '{{ p.policy_name }}'?">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-sm btn-outline-danger" type="submit"><i class="bi bi-trash"></i></button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="text-center py-4 text-body-secondary">No insurance policies added yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add Policy Modal -->
+<div class="modal fade" id="addPolicyModal" tabindex="-1">
+  <div class="modal-dialog modal-lg"><form class="modal-content" method="POST" action="{{ url_for('insurance.add') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="modal-header"><h5 class="modal-title fw-bold">Add Insurance Policy</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body"><div class="row g-3">
+      <div class="col-md-6"><label class="form-label small fw-semibold">Insurance Provider</label><input type="text" class="form-control" name="provider" required></div>
+      <div class="col-md-6"><label class="form-label small fw-semibold">Policy Name</label><input type="text" class="form-control" name="policy_name" required></div>
+      <div class="col-md-4"><label class="form-label small fw-semibold">Policy Number</label><input type="text" class="form-control" name="policy_number" required></div>
+      <div class="col-md-4"><label class="form-label small fw-semibold">Insurance Type</label>
+        <select class="form-select" name="insurance_type">{% for t in insurance_types %}<option value="{{ t }}">{{ t }}</option>{% endfor %}</select>
+      </div>
+      <div class="col-md-4"><label class="form-label small fw-semibold">Payment Frequency</label>
+        <select class="form-select" name="payment_frequency">{% for f in frequencies %}<option value="{{ f }}" {% if f == 'Yearly' %}selected{% endif %}>{{ f }}</option>{% endfor %}</select>
+      </div>
+      <div class="col-md-6"><label class="form-label small fw-semibold">Premium Amount ({{ currency_sym }})</label><input type="number" step="0.01" min="0.01" class="form-control" name="premium_amount" required></div>
+      <div class="col-md-6"><label class="form-label small fw-semibold">Sum Assured / Cover</label><input type="number" step="0.01" min="0" class="form-control" name="sum_assured" value="0"></div>
+      <div class="col-md-4"><label class="form-label small fw-semibold">Start Date</label><input type="date" class="form-control" name="start_date" value="{{ today_iso }}" required></div>
+      <div class="col-md-4"><label class="form-label small fw-semibold">Renewal Date</label><input type="date" class="form-control" name="renewal_date"></div>
+      <div class="col-md-4"><label class="form-label small fw-semibold">Expiry Date</label><input type="date" class="form-control" name="expiry_date" required></div>
+      <div class="col-12"><label class="form-label small fw-semibold">Notes</label><textarea class="form-control" name="notes" rows="2"></textarea></div>
+      <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="create_reminder" value="1" id="autoInsRem" checked><label class="form-check-label small" for="autoInsRem">Also create a recurring premium reminder automatically</label></div></div>
+    </div></div>
+    <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary">Save Policy</button></div>
+  </form></div>
+</div>
+
+<!-- Edit Policy Modal -->
+<div class="modal fade" id="editPolicyModal" tabindex="-1">
+  <div class="modal-dialog modal-lg"><form class="modal-content" method="POST" action="">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="modal-header"><h5 class="modal-title fw-bold">Edit Insurance Policy</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body"><div class="row g-3">
+      <div class="col-md-6"><label class="form-label small fw-semibold">Provider</label><input type="text" class="form-control" name="provider" required></div>
+      <div class="col-md-6"><label class="form-label small fw-semibold">Policy Name</label><input type="text" class="form-control" name="policy_name" required></div>
+      <div class="col-md-4"><label class="form-label small fw-semibold">Policy Number</label><input type="text" class="form-control" name="policy_number" required></div>
+      <div class="col-md-4"><label class="form-label small fw-semibold">Type</label>
+        <select class="form-select" name="insurance_type">{% for t in insurance_types %}<option value="{{ t }}">{{ t }}</option>{% endfor %}</select>
+      </div>
+      <div class="col-md-4"><label class="form-label small fw-semibold">Frequency</label>
+        <select class="form-select" name="payment_frequency">{% for f in frequencies %}<option value="{{ f }}">{{ f }}</option>{% endfor %}</select>
+      </div>
+      <div class="col-md-4"><label class="form-label small fw-semibold">Premium</label><input type="number" step="0.01" min="0.01" class="form-control" name="premium_amount" required></div>
+      <div class="col-md-4"><label class="form-label small fw-semibold">Sum Assured</label><input type="number" step="0.01" min="0" class="form-control" name="sum_assured"></div>
+      <div class="col-md-4"><label class="form-label small fw-semibold">Status</label>
+        <select class="form-select" name="status"><option value="active">Active</option><option value="expired">Expired</option><option value="lapsed">Lapsed</option><option value="cancelled">Cancelled</option></select>
+      </div>
+      <div class="col-md-4"><label class="form-label small fw-semibold">Start Date</label><input type="date" class="form-control" name="start_date" required></div>
+      <div class="col-md-4"><label class="form-label small fw-semibold">Renewal Date</label><input type="date" class="form-control" name="renewal_date"></div>
+      <div class="col-md-4"><label class="form-label small fw-semibold">Expiry Date</label><input type="date" class="form-control" name="expiry_date" required></div>
+      <div class="col-12"><label class="form-label small fw-semibold">Notes</label><textarea class="form-control" name="notes" rows="2"></textarea></div>
+    </div></div>
+    <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary">Update Policy</button></div>
+  </form></div>
+</div>
+{% endblock %}

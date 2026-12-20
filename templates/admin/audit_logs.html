@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Audit Logs{% endblock %}
+{% block page_title %}System Audit Logs{% endblock %}
+{% block page_subtitle %}<div class="text-body-secondary small">Security events, role changes, logins, and administrative actions</div>{% endblock %}
+
+{% block content %}
+<div class="fl-card mb-3">
+  <div class="fl-card-body">
+    <form class="row g-2 align-items-end" method="GET" action="{{ url_for('admin.audit_logs') }}">
+      <div class="col-md-5"><label class="form-label small fw-semibold mb-1">Search</label><input type="text" name="search" value="{{ search }}" class="form-control form-control-sm" placeholder="Actor, action, details, target ID"></div>
+      <div class="col-md-4"><label class="form-label small fw-semibold mb-1">Action Type</label>
+        <select name="action" class="form-select form-select-sm">
+          <option value="">All Actions</option>
+          {% for a in result.actions %}<option value="{{ a }}" {% if action_filter == a %}selected{% endif %}>{{ a }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3 d-flex gap-2">
+        <button class="btn btn-sm btn-primary flex-grow-1" type="submit"><i class="bi bi-funnel me-1"></i>Filter</button>
+        <a href="{{ url_for('admin.audit_logs') }}" class="btn btn-sm btn-outline-secondary">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="fl-card">
+  <div class="table-responsive">
+    <table class="table table-hover small">
+      <thead><tr><th>Timestamp</th><th>Actor</th><th>Action</th><th>Target</th><th>Details</th><th>IP</th></tr></thead>
+      <tbody>
+        {% for log in result['items'] %}
+        <tr>
+          <td class="text-nowrap text-body-secondary">{{ log.created_at|fdate }}</td>
+          <td class="fw-semibold">{{ log.actor_username }}</td>
+          <td><span class="badge {% if 'DENIED' in log.action or 'FAIL' in log.action %}text-bg-danger{% elif 'ADMIN' in log.action %}text-bg-warning{% else %}text-bg-light border{% endif %}">{{ log.action }}</span></td>
+          <td class="text-body-secondary">{{ log.target_type }}{% if log.target_id %}:{{ log.target_id }}{% endif %}</td>
+          <td>{{ log.details }}</td>
+          <td class="text-body-secondary">{{ log.ip_address }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-center py-4 text-body-secondary">No audit entries matched.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if result.pages > 1 %}
+  <div class="p-3 border-top d-flex justify-content-between align-items-center small">
+    <span>Showing page {{ result.page }} of {{ result.pages }} ({{ result.total }} events)</span>
+    <div class="btn-group btn-group-sm">
+      {% if result.page > 1 %}<a class="btn btn-outline-secondary" href="{{ url_for('admin.audit_logs', page=result.page-1, search=search, action=action_filter) }}">Prev</a>{% endif %}
+      {% if result.page < result.pages %}<a class="btn btn-outline-secondary" href="{{ url_for('admin.audit_logs', page=result.page+1, search=search, action=action_filter) }}">Next</a>{% endif %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

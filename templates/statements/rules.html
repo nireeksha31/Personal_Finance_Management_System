@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Categorization Rules{% endblock %}
+{% block page_title %}Auto-Categorization Rules{% endblock %}
+{% block page_subtitle %}<div class="text-body-secondary small">Keywords automatically assign categories during CSV bank statement import</div>{% endblock %}
+
+{% block content %}
+<div class="mb-3"><a href="{{ url_for('statements.upload') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back to Upload</a></div>
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="fl-card">
+      <div class="fl-card-header"><h6 class="mb-0 fw-bold">Add Keyword Rule</h6></div>
+      <div class="fl-card-body">
+        <form method="POST" action="{{ url_for('statements.rules') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3"><label class="form-label small fw-semibold">Keyword (case-insensitive)</label><input type="text" class="form-control" name="keyword" placeholder="e.g. starbucks" required></div>
+          <div class="mb-3"><label class="form-label small fw-semibold">Transaction Type</label>
+            <select class="form-select" id="ruleTxType" name="transaction_type">
+              <option value="expense">Expense</option>
+              <option value="income">Income</option>
+            </select>
+          </div>
+          <div class="mb-3"><label class="form-label small fw-semibold">Assign Category</label>
+            <select class="form-select" id="ruleCategoryId" name="category_id">
+              {% for c in expense_cats %}<option value="{{ c.id }}" data-type="expense">{{ c.name }}</option>{% endfor %}
+              {% for c in income_cats %}<option value="{{ c.id }}" data-type="income" hidden>{{ c.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="mb-3"><label class="form-label small fw-semibold">Priority (lower runs first)</label><input type="number" class="form-control" name="priority" min="1" max="100" value="10"></div>
+          <button type="submit" class="btn btn-primary w-100"><i class="bi bi-plus-lg me-1"></i>Save Rule</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="fl-card">
+      <div class="table-responsive">
+        <table class="table table-hover small">
+          <thead><tr><th>Keyword</th><th>Type</th><th>Category</th><th>Priority</th><th class="text-end">Action</th></tr></thead>
+          <tbody>
+            {% for r in rules %}
+            <tr>
+              <td class="fw-semibold"><code>{{ r.keyword }}</code></td>
+              <td><span class="badge {% if r.transaction_type == 'income' %}text-bg-success{% else %}text-bg-danger{% endif %}">{{ r.transaction_type|title }}</span></td>
+              <td><span class="d-inline-flex align-items-center gap-1"><span class="fl-cat-dot" style="background:{{ r.category_color }};"></span>{{ r.category_name }}</span></td>
+              <td>{{ r.priority }}</td>
+              <td class="text-end">
+                <form method="POST" action="{{ url_for('statements.delete_rule', rule_id=r.id) }}" class="d-inline">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-sm btn-outline-danger" type="submit"><i class="bi bi-trash"></i></button>
+                </form>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-center py-4 text-body-secondary">No rules defined yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

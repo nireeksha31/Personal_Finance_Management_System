@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Viewer Dashboard{% endblock %}
+{% block page_title %}Read-Only Shared Overview{% endblock %}
+{% block page_subtitle %}<div class="text-body-secondary small">You can view only sections explicitly shared with your Viewer account</div>{% endblock %}
+
+{% block content %}
+<div class="alert alert-info d-flex align-items-center gap-2 small mb-4">
+  <i class="bi bi-eye-fill fs-5"></i>
+  <div><strong>Read-Only Mode:</strong> Viewer accounts cannot add, edit, or delete financial records, change settings, or assign roles.</div>
+</div>
+
+<div class="row g-3">
+  {% for g in grants %}
+  <div class="col-lg-6">
+    <div class="fl-card h-100">
+      <div class="fl-card-header">
+        <div>
+          <h5 class="h6 mb-0 fw-bold">{{ g.owner_name }}</h5>
+          <div class="small text-body-secondary">@{{ g.owner_username }} &middot; Currency: {{ g.owner_currency or 'INR' }}</div>
+        </div>
+        <span class="badge text-bg-info text-dark">Shared</span>
+      </div>
+      <div class="fl-card-body">
+        {% if g.notes %}<p class="small text-body-secondary mb-3">{{ g.notes }}</p>{% endif %}
+        <div class="d-flex flex-wrap gap-2">
+          {% if g.can_view_dashboard %}<a href="{{ url_for('viewer.shared_section', owner_id=g.owner_id, section='dashboard') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-grid me-1"></i>Dashboard</a>{% endif %}
+          {% if g.can_view_transactions %}<a href="{{ url_for('viewer.shared_section', owner_id=g.owner_id, section='transactions') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-arrow-left-right me-1"></i>Transactions</a>{% endif %}
+          {% if g.can_view_budgets %}<a href="{{ url_for('viewer.shared_section', owner_id=g.owner_id, section='budgets') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pie-chart me-1"></i>Budgets</a>{% endif %}
+          {% if g.can_view_goals %}<a href="{{ url_for('viewer.shared_section', owner_id=g.owner_id, section='goals') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-trophy me-1"></i>Goals</a>{% endif %}
+          {% if g.can_view_investments %}<a href="{{ url_for('viewer.shared_section', owner_id=g.owner_id, section='investments') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-graph-up me-1"></i>Investments</a>{% endif %}
+          {% if g.can_view_insurance %}<a href="{{ url_for('viewer.shared_section', owner_id=g.owner_id, section='insurance') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-shield-check me-1"></i>Insurance</a>{% endif %}
+          {% if g.can_view_reports %}<a href="{{ url_for('viewer.shared_section', owner_id=g.owner_id, section='reports') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-bar-chart me-1"></i>Reports</a>{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="col-12">
+    <div class="fl-card p-5 text-center">
+      <i class="bi bi-inbox fs-1 text-body-secondary"></i>
+      <h5 class="mt-3 fw-bold">No shared views yet</h5>
+      <p class="text-body-secondary small mb-0">Ask an account owner to grant your Viewer account read-only access under their <strong>Settings &rarr; Viewer Access Sharing</strong> menu.</p>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

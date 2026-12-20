@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Default Categories{% endblock %}
+{% block page_title %}Default Categories{% endblock %}
+{% block page_subtitle %}<div class="text-body-secondary small">Global categories available to all Regular Users</div>{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="fl-card">
+      <div class="fl-card-header"><h5 class="h6 mb-0 fw-bold">Add Default Category</h5></div>
+      <div class="fl-card-body">
+        <form method="POST" action="{{ url_for('admin.categories') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="add">
+          <div class="mb-3"><label class="form-label small fw-semibold">Name</label><input type="text" class="form-control" name="name" required></div>
+          <div class="mb-3"><label class="form-label small fw-semibold">Type</label>
+            <select class="form-select" name="type">
+              <option value="expense">Expense</option>
+              <option value="income">Income</option>
+            </select>
+          </div>
+          <div class="mb-3"><label class="form-label small fw-semibold">Allocation Bucket</label>
+            <select class="form-select" name="allocation_bucket">
+              <option value="needs">Needs</option>
+              <option value="wants">Wants</option>
+              <option value="savings">Savings</option>
+              <option value="investments">Investments</option>
+              <option value="other" selected>Other</option>
+            </select>
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-7"><label class="form-label small fw-semibold">Bootstrap Icon</label><input type="text" class="form-control" name="icon" value="bi-tag"></div>
+            <div class="col-5"><label class="form-label small fw-semibold">Color</label><input type="color" class="form-control form-control-color w-100" name="color" value="#4f46e5"></div>
+          </div>
+          <button class="btn btn-primary w-100" type="submit"><i class="bi bi-plus-lg me-1"></i>Add Category</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="fl-card">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle small">
+          <thead><tr><th>Category</th><th>Type</th><th>Bucket</th><th class="text-end">Actions</th></tr></thead>
+          <tbody>
+            {% for c in categories %}
+            <tr>
+              <td><span class="d-inline-flex align-items-center gap-2 fw-semibold"><span class="fl-cat-dot" style="background:{{ c.color }};"></span><i class="bi {{ c.icon }}"></i>{{ c.name }}</span></td>
+              <td><span class="badge {% if c.type == 'income' %}text-bg-success{% else %}text-bg-danger{% endif %}">{{ c.type|title }}</span></td>
+              <td class="text-capitalize text-body-secondary">{{ c.allocation_bucket }}</td>
+              <td class="text-end">
+                <form method="POST" action="{{ url_for('admin.delete_category', cat_id=c.id) }}" class="d-inline" data-confirm="Delete default category '{{ c.name }}'?">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-sm btn-outline-danger" type="submit"><i class="bi bi-trash"></i></button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

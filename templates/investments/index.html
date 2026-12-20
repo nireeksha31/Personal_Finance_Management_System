@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}Investments &amp; Mutual Funds{% endblock %}
+{% block page_title %}Investments &amp; Mutual Funds{% endblock %}
+{% block page_subtitle %}<div class="text-body-secondary small">Manually record portfolio holdings, mutual funds, and estimated returns</div>{% endblock %}
+
+{% block content %}
+<div class="alert alert-light border d-flex align-items-center gap-2 small mb-4">
+  <i class="bi bi-info-circle text-primary"></i>
+  <div><strong>Manual Valuation Notice:</strong> Estimated current values and returns are entered manually by you. This app does not connect to live stock/mutual fund market feeds.</div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-3"><div class="fl-card p-3"><div class="fl-kpi-label">Total Invested</div><div class="fl-kpi-value mt-1">{{ portfolio.summary.total_invested|money }}</div></div></div>
+  <div class="col-md-3"><div class="fl-card p-3"><div class="fl-kpi-label">Current Est. Value</div><div class="fl-kpi-value text-primary mt-1">{{ portfolio.summary.total_current|money }}</div></div></div>
+  <div class="col-md-3"><div class="fl-card p-3"><div class="fl-kpi-label">Unrealized P&amp;L</div><div class="fl-kpi-value {% if portfolio.summary.total_pnl >= 0 %}text-success{% else %}text-danger{% endif %} mt-1">{{ portfolio.summary.total_pnl|money }}</div></div></div>
+  <div class="col-md-3"><div class="fl-card p-3"><div class="fl-kpi-label">Overall Return %</div><div class="fl-kpi-value {% if portfolio.summary.total_return_percent >= 0 %}text-success{% else %}text-danger{% endif %} mt-1">{{ portfolio.summary.total_return_percent }}%</div></div></div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-8">
+    <div class="fl-card h-100">
+      <div class="fl-card-header">
+        <h5 class="h6 mb-0 fw-bold">Holdings ({{ portfolio.summary.count }})</h5>
+        <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addInvModal"><i class="bi bi-plus-lg me-1"></i>Add Investment</button>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle small">
+          <thead><tr><th>Investment / Fund</th><th>Category</th><th>Date</th><th class="text-end">Invested</th><th class="text-end">Current Est.</th><th class="text-end">P&amp;L (%)</th><th class="text-end">Actions</th></tr></thead>
+          <tbody>
+            {% for i in portfolio['items'] %}
+            <tr>
+              <td>
+                <div class="fw-semibold">{{ i.name }}</div>
+                {% if i.fund_name and i.fund_name != i.name %}<div class="text-body-secondary">{{ i.fund_name }}</div>{% endif %}
+                {% if i.folio_number %}<div class="text-body-secondary">Folio: {{ i.folio_number }}{% if i.sip_amount %} &middot; SIP {{ i.sip_amount|money }}{% endif %}</div>{% endif %}
+              </td>
+              <td><span class="badge text-bg-light border">{{ i.category }}</span></td>
+              <td class="text-nowrap text-body-secondary">{{ i.investment_date|fdate }}</td>
+              <td class="text-end tabular-nums">{{ i.invested_amount|money }}</td>
+              <td class="text-end fw-semibold tabular-nums">{{ i.current_value|money }}</td>
+              <td class="text-end fw-semibold tabular-nums {% if i.profit_loss >= 0 %}text-success{% else %}text-danger{% endif %}">
+                {% if i.profit_loss >= 0 %}+{% endif %}{{ i.profit_loss|money }}<div class="small">{{ i.return_percent }}%</div>
+              </td>
+              <td class="text-end text-nowrap">
+                <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editInvModal"
+                  data-populate='{{ {"_action": url_for("investments.edit", inv_id=i.id), "name": i.name, "category": i.category, "invested_amount": i.invested_amount, "current_value": i.current_value, "investment_date": i.investment_date, "notes": i.notes, "fund_name": i.fund_name or "", "amc_name": i.amc_name or "", "scheme_type": i.scheme_type or "Equity", "folio_number": i.folio_number or "", "units": i.units or "", "avg_nav": i.avg_nav or "", "current_nav": i.current_nav or "", "sip_amount": i.sip_amount or ""}|tojson }}'>
+                  <i class="bi bi-pencil"></i>
+                </button>
+                <form method="POST" action="{{ url_for('investments.delete', inv_id=i.id) }}" class="d-inline" data-confirm="Delete investment '{{ i.name }}'?">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-sm btn-outline-danger" type="submit"><i class="bi bi-trash"></i></button>
+                </form>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="text-center py-4 text-body-secondary">No investments recorded yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="fl-card h-100">
+      <div class="fl-card-header"><h6 class="mb-0 fw-bold">Asset Allocation</h6></div>
+      <div class="fl-card-body"><div class="fl-chart-wrap"><canvas id="invAllocChart"></canvas></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Investment Modal -->
+<div class="modal fade" id="addInvModal" tabindex="-1">
+  <div class="modal-dialog modal-lg"><form class="modal-content" method="POST" action="{{ url_for('investments.add') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="modal-header"><h5 class="modal-title fw-bold">Add Investment / Mutual Fund</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body"><div class="row g-3">
+      <div class="col-md-7"><label class="form-label small fw-semibold">Investment Name</label><input type="text" class="form-control" name="name" required></div>
+      <div class="col-md-5"><label class="form-label small fw-semibold">Category</label>
+        <select class="form-select" name="category">{% for cat in categories %}<option value="{{ cat }}">{{ cat }}</option>{% endfor %}</select>
+      </div>
+      <div class="col-md-4"><label class="form-label small fw-semibold">Invested Amount ({{ currency_sym }})</label><input type="number" step="0.01" min="0.01" class="form-control" name="invested_amount" required></div>
+      <div class="col-md-4"><label class="form-label small fw-semibold">Current Est. Value ({{ currency_sym }})</label><input type="number" step="0.01" min="0" class="form-control" name="current_value" required></div>
+      <div class="col-md-4"><label class="form-label small fw-semibold">Investment Date</label><input type="date" class="form-control" name="investment_date" value="{{ today_iso }}" required></div>
+      <div class="col-12"><hr class="my-1"><div class="small fw-semibold text-primary">Optional Mutual Fund Details</div></div>
+      <div class="col-md-6"><label class="form-label small fw-semibold">Mutual Fund Name</label><input type="text" class="form-control" name="fund_name"></div>
+      <div class="col-md-6"><label class="form-label small fw-semibold">AMC / House</label><input type="text" class="form-control" name="amc_name"></div>
+      <div class="col-md-3"><label class="form-label small fw-semibold">Scheme Type</label><input type="text" class="form-control" name="scheme_type" value="Equity"></div>
+      <div class="col-md-3"><label class="form-label small fw-semibold">Folio No.</label><input type="text" class="form-control" name="folio_number"></div>
+      <div class="col-md-3"><label class="form-label small fw-semibold">Units</label><input type="number" step="0.0001" min="0" class="form-control" name="units" value="0"></div>
+      <div class="col-md-3"><label class="form-label small fw-semibold">Monthly SIP</label><input type="number" step="0.01" min="0" class="form-control" name="sip_amount" value="0"></div>
+      <div class="col-md-6"><label class="form-label small fw-semibold">Avg NAV</label><input type="number" step="0.01" min="0" class="form-control" name="avg_nav" value="0"></div>
+      <div class="col-md-6"><label class="form-label small fw-semibold">Current Est. NAV</label><input type="number" step="0.01" min="0" class="form-control" name="current_nav" value="0"></div>
+      <div class="col-12"><label class="form-label small fw-semibold">Notes</label><textarea class="form-control" name="notes" rows="2"></textarea></div>
+    </div></div>
+    <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary">Save Investment</button></div>
+  </form></div>
+</div>
+
+<!-- Edit Investment Modal -->
+<div class="modal fade" id="editInvModal" tabindex="-1">
+  <div class="modal-dialog modal-lg"><form class="modal-content" method="POST" action="">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="modal-header"><h5 class="modal-title fw-bold">Edit Investment</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body"><div class="row g-3">
+      <div class="col-md-7"><label class="form-label small fw-semibold">Investment Name</label><input type="text" class="form-control" name="name" required></div>
+      <div class="col-md-5"><label class="form-label small fw-semibold">Category</label>
+        <select class="form-select" name="category">{% for cat in categories %}<option value="{{ cat }}">{{ cat }}</option>{% endfor %}</select>
+      </div>
+      <div class="col-md-4"><label class="form-label small fw-semibold">Invested Amount</label><input type="number" step="0.01" min="0.01" class="form-control" name="invested_amount" required></div>
+      <div class="col-md-4"><label class="form-label small fw-semibold">Current Est. Value</label><input type="number" step="0.01" min="0" class="form-control" name="current_value" required></div>
+      <div class="col-md-4"><label class="form-label small fw-semibold">Investment Date</label><input type="date" class="form-control" name="investment_date" required></div>
+      <div class="col-md-6"><label class="form-label small fw-semibold">Mutual Fund Name</label><input type="text" class="form-control" name="fund_name"></div>
+      <div class="col-md-6"><label class="form-label small fw-semibold">AMC / House</label><input type="text" class="form-control" name="amc_name"></div>
+      <div class="col-md-3"><label class="form-label small fw-semibold">Scheme Type</label><input type="text" class="form-control" name="scheme_type"></div>
+      <div class="col-md-3"><label class="form-label small fw-semibold">Folio No.</label><input type="text" class="form-control" name="folio_number"></div>
+      <div class="col-md-3"><label class="form-label small fw-semibold">Units</label><input type="number" step="0.0001" min="0" class="form-control" name="units"></div>
+      <div class="col-md-3"><label class="form-label small fw-semibold">Monthly SIP</label><input type="number" step="0.01" min="0" class="form-control" name="sip_amount"></div>
+      <div class="col-md-6"><label class="form-label small fw-semibold">Avg NAV</label><input type="number" step="0.01" min="0" class="form-control" name="avg_nav"></div>
+      <div class="col-md-6"><label class="form-label small fw-semibold">Current Est. NAV</label><input type="number" step="0.01" min="0" class="form-control" name="current_nav"></div>
+      <div class="col-12"><label class="form-label small fw-semibold">Notes</label><textarea class="form-control" name="notes" rows="2"></textarea></div>
+    </div></div>
+    <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary">Update Investment</button></div>
+  </form></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const map = {{ portfolio.by_category|tojson }};
+  const labels = Object.keys(map);
+  const values = Object.values(map);
+  const colors = ["#4f46e5", "#10b981", "#0ea5e9", "#f59e0b", "#ec4899", "#8b5cf6", "#14b8a6", "#64748b"];
+  let ch;
+  function draw() {
+    const t = window.FinLedger.getThemeColors();
+    const el = document.getElementById("invAllocChart");
+    if (!el || !window.Chart) return;
+    if (ch) ch.destroy();
+    ch = new Chart(el, {
+      type: "doughnut",
+      data: { labels: labels.length ? labels : ["No data"], datasets: [{ data: values.length ? values : [1], backgroundColor: labels.length ? colors : ["#cbd5e1"], borderColor: t.border, borderWidth: 2 }] },
+      options: { responsive: true, maintainAspectRatio: false, cutout: "64%", plugins: { legend: { position: "bottom" } } }
+    });
+  }
+  draw();
+  document.addEventListener("fl:theme-changed", draw);
+});
+</script>
+{% endblock %}

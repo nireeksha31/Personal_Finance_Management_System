@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Import History{% endblock %}
+{% block page_title %}Bank Statement Import History{% endblock %}
+
+{% block content %}
+<div class="mb-3 d-flex gap-2">
+  <a href="{{ url_for('statements.upload') }}" class="btn btn-sm btn-primary"><i class="bi bi-upload me-1"></i>New CSV Upload</a>
+  <a href="{{ url_for('statements.rules') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-magic me-1"></i>Categorization Rules</a>
+</div>
+
+<div class="fl-card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle small">
+      <thead><tr><th>Imported At</th><th>File Name</th><th class="text-end">Total Rows</th><th class="text-end">Imported</th><th class="text-end">Duplicates Prevented</th><th class="text-end">Skipped</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for h in items %}
+        <tr>
+          <td class="text-nowrap text-body-secondary">{{ h.imported_at|fdate }}</td>
+          <td class="fw-semibold">{{ h.original_filename }}</td>
+          <td class="text-end">{{ h.total_rows }}</td>
+          <td class="text-end text-success fw-semibold">{{ h.imported_count }}</td>
+          <td class="text-end text-warning fw-semibold">{{ h.duplicate_count }}</td>
+          <td class="text-end text-body-secondary">{{ h.skipped_count }}</td>
+          <td><span class="badge text-bg-success">{{ h.status|title }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-center py-4 text-body-secondary">No import history yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

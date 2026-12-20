@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Reminders &amp; Notifications{% endblock %}
+{% block page_title %}Reminders &amp; Alerts{% endblock %}
+{% block page_subtitle %}<div class="text-body-secondary small">Stay ahead of bills, insurance premiums, budget thresholds, and savings milestones</div>{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-end gap-2 mb-3">
+  <form method="POST" action="{{ url_for('reminders.read_all_notifications') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-secondary" type="submit"><i class="bi bi-check2-all me-1"></i>Mark All Alerts Read</button></form>
+  <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addReminderModal"><i class="bi bi-plus-lg me-1"></i>Add Reminder</button>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    {% if reminders.overdue %}
+    <div class="fl-card border-danger mb-3">
+      <div class="fl-card-header bg-danger bg-opacity-10"><h6 class="mb-0 fw-bold text-danger"><i class="bi bi-exclamation-triangle-fill me-2"></i>Overdue ({{ reminders.overdue|length }})</h6></div>
+      <div class="list-group list-group-flush">
+        {% for r in reminders.overdue %}
+        <div class="list-group-item d-flex justify-content-between align-items-center gap-2">
+          <div>
+            <div class="fw-semibold">{{ r.title }} <span class="badge text-bg-danger ms-1">{{ r.reminder_type|replace('_',' ')|title }}</span></div>
+            <div class="small text-danger">Was due {{ r.due_date|fdate }} {% if r.amount > 0 %}&middot; {{ r.amount|money }}{% endif %} &middot; {{ r.recurrence|title }}</div>
+          </div>
+          <div class="d-flex gap-1">
+            <form method="POST" action="{{ url_for('reminders.complete', rem_id=r.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-success" type="submit" title="Mark Done"><i class="bi bi-check-lg"></i></button></form>
+            <form method="POST" action="{{ url_for('reminders.delete', rem_id=r.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger" type="submit"><i class="bi bi-trash"></i></button></form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="fl-card mb-3">
+      <div class="fl-card-header"><h6 class="mb-0 fw-bold"><i class="bi bi-calendar-event me-2 text-primary"></i>Upcoming Reminders ({{ reminders.upcoming|length }})</h6></div>
+      <div class="list-group list-group-flush">
+        {% for r in reminders.upcoming %}
+        <div class="list-group-item d-flex justify-content-between align-items-center gap-2">
+          <div>
+            <div class="fw-semibold">{{ r.title }} <span class="badge text-bg-light border ms-1">{{ r.reminder_type|replace('_',' ')|title }}</span> <span class="badge {% if r.priority == 'high' %}text-bg-warning{% else %}text-bg-secondary{% endif %}">{{ r.priority|title }}</span></div>
+            <div class="small text-body-secondary">Due {{ r.due_date|fdate }} (in {{ r.days_left }}d) {% if r.amount > 0 %}&middot; {{ r.amount|money }}{% endif %} &middot; {{ r.recurrence|title }}</div>
+          </div>
+          <div class="d-flex gap-1">
+            <form method="POST" action="{{ url_for('reminders.complete', rem_id=r.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-success" type="submit"><i class="bi bi-check-lg"></i></button></form>
+            <form method="POST" action="{{ url_for('reminders.delete', rem_id=r.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger" type="submit"><i class="bi bi-trash"></i></button></form>
+          </div>
+        </div>
+        {% else %}
+        <div class="p-4 text-center small text-body-secondary">No upcoming reminders scheduled.</div>
+        {% endfor %}
+      </div>
+    </div>
+
+    {% if reminders.completed %}
+    <div class="fl-card">
+      <div class="fl-card-header"><h6 class="mb-0 fw-bold text-success"><i class="bi bi-check2-circle me-2"></i>Completed ({{ reminders.completed|length }})</h6></div>
+      <div class="list-group list-group-flush small">
+        {% for r in reminders.completed[:8] %}
+        <div class="list-group-item d-flex justify-content-between align-items-center text-body-secondary">
+          <span class="text-decoration-line-through">{{ r.title }} ({{ r.due_date|fdate }})</span>
+          <form method="POST" action="{{ url_for('reminders.delete', rem_id=r.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-link btn-sm text-danger p-0" type="submit">Remove</button></form>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-5">
+    <div class="fl-card">
+      <div class="fl-card-header"><h6 class="mb-0 fw-bold"><i class="bi bi-bell-fill me-2 text-warning"></i>In-App Notifications</h6></div>
+      <div class="list-group list-group-flush" style="max-height:540px; overflow-y:auto;">
+        {% for n in notifications %}
+        <div class="list-group-item {% if not n.is_read %}bg-body-tertiary{% endif %}">
+          <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+            <div>
+              <span class="badge text-bg-{{ n.severity }}">{{ n.notification_type|title }}</span>
+              {% if not n.is_read %}<span class="badge bg-primary ms-1">Unread</span>{% endif %}
+            </div>
+            <div class="d-flex gap-1">
+              {% if not n.is_read %}
+              <form method="POST" action="{{ url_for('reminders.read_notification', notif_id=n.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-link btn-sm p-0" type="submit" title="Mark Read"><i class="bi bi-check2"></i></button></form>
+              {% endif %}
+              <form method="POST" action="{{ url_for('reminders.remove_notification', notif_id=n.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-link btn-sm text-danger p-0" type="submit"><i class="bi bi-x-lg"></i></button></form>
+            </div>
+          </div>
+          <div class="fw-semibold small">{{ n.title }}</div>
+          <div class="small text-body-secondary">{{ n.message }}</div>
+          <div class="text-body-secondary mt-1" style="font-size:0.72rem;">{{ n.created_at|fdate }}</div>
+        </div>
+        {% else %}
+        <div class="p-4 text-center small text-body-secondary">No notifications right now.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Reminder Modal -->
+<div class="modal fade" id="addReminderModal" tabindex="-1">
+  <div class="modal-dialog"><form class="modal-content" method="POST" action="{{ url_for('reminders.add') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="modal-header"><h5 class="modal-title fw-bold">Create Financial Reminder</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body"><div class="row g-3">
+      <div class="col-12"><label class="form-label small fw-semibold">Title</label><input type="text" class="form-control" name="title" placeholder="e.g. Electricity Bill Payment" required></div>
+      <div class="col-md-6"><label class="form-label small fw-semibold">Category</label>
+        <select class="form-select" name="reminder_type">
+          <option value="bill">Bill Payment</option>
+          <option value="insurance">Insurance Premium</option>
+          <option value="budget">Budget Review</option>
+          <option value="savings_goal">Savings Goal</option>
+          <option value="investment">Investment / SIP</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+      <div class="col-md-6"><label class="form-label small fw-semibold">Amount (Optional)</label><input type="number" step="0.01" min="0" class="form-control" name="amount" value="0"></div>
+      <div class="col-md-4"><label class="form-label small fw-semibold">Due Date</label><input type="date" class="form-control" name="due_date" value="{{ today_iso }}" required></div>
+      <div class="col-md-4"><label class="form-label small fw-semibold">Recurrence</label>
+        <select class="form-select" name="recurrence"><option value="once">Once</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="yearly">Yearly</option></select>
+      </div>
+      <div class="col-md-4"><label class="form-label small fw-semibold">Priority</label>
+        <select class="form-select" name="priority"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select>
+      </div>
+      <div class="col-12"><label class="form-label small fw-semibold">Notes</label><textarea class="form-control" name="notes" rows="2"></textarea></div>
+    </div></div>
+    <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary">Save Reminder</button></div>
+  </form></div>
+</div>
+{% endblock %}

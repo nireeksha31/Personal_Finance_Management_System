@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Preview Statement Import{% endblock %}
+{% block page_title %}Preview Statement: {{ payload.original_filename }}{% endblock %}
+{% block page_subtitle %}<div class="text-body-secondary small">Review detected rows, adjust categories, and confirm import</div>{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><div class="fl-card p-3"><div class="small text-body-secondary">Detected Rows</div><div class="fw-bold fs-5">{{ payload.rows|length }}</div></div></div>
+  <div class="col-md-3"><div class="fl-card p-3"><div class="small text-body-secondary">Duplicates Flagged</div><div class="fw-bold fs-5 text-warning">{{ payload.duplicate_count }}</div></div></div>
+  <div class="col-md-3"><div class="fl-card p-3"><div class="small text-body-secondary">Unparseable Skipped</div><div class="fw-bold fs-5 text-body-secondary">{{ payload.skipped_unparseable }}</div></div></div>
+  <div class="col-md-3"><div class="fl-card p-3"><div class="small text-body-secondary">Detected Date Column</div><div class="fw-semibold small">{{ payload.detected.date or 'Auto' }}</div></div></div>
+</div>
+
+<form method="POST" action="{{ url_for('statements.confirm_import') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="preview_token" value="{{ preview_token }}">
+  <div class="fl-card">
+    <div class="fl-card-header">
+      <div class="form-check mb-0">
+        <input type="checkbox" class="form-check-input" id="previewSelectAll">
+        <label class="form-check-label small fw-semibold" for="previewSelectAll">Toggle all rows (duplicates unchecked by default)</label>
+      </div>
+      <div class="d-flex gap-2">
+        <a href="{{ url_for('statements.upload') }}" class="btn btn-sm btn-outline-secondary">Cancel</a>
+        <button type="submit" class="btn btn-sm btn-success fw-semibold"><i class="bi bi-check2-all me-1"></i>Confirm &amp; Import Selected</button>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle small">
+        <thead>
+          <tr>
+            <th>Import</th>
+            <th>Date</th>
+            <th>Description</th>
+            <th>Type</th>
+            <th>Category</th>
+            <th>Method</th>
+            <th class="text-end">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in payload.rows %}
+          <tr class="{% if row.is_duplicate %}table-warning{% endif %}">
+            <td>
+              <input type="checkbox" class="form-check-input js-preview-include" name="include_{{ row.index }}" value="1" {% if not row.is_duplicate %}checked{% endif %}>
+              {% if row.is_duplicate %}<span class="badge text-bg-warning ms-1">Dup</span>{% endif %}
+            </td>
+            <td><input type="date" class="form-control form-control-sm" name="date_{{ row.index }}" value="{{ row.date }}" style="width:135px;"></td>
+            <td><input type="text" class="form-control form-control-sm" name="description_{{ row.index }}" value="{{ row.description }}" style="min-width:190px;"></td>
+            <td>
+              <select class="form-select form-select-sm js-preview-type" data-idx="{{ row.index }}" name="type_{{ row.index }}" style="width:105px;">
+                <option value="expense" {% if row.type == 'expense' %}selected{% endif %}>Expense</option>
+                <option value="income" {% if row.type == 'income' %}selected{% endif %}>Income</option>
+              </select>
+            </td>
+            <td>
+              <select class="form-select form-select-sm" id="cat_select_{{ row.index }}" name="category_id_{{ row.index }}" style="min-width:165px;">
+                {% for c in income_cats %}<option value="{{ c.id }}" data-type="income" {% if row.type != 'income' %}hidden{% endif %} {% if row.category_id == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+                {% for c in expense_cats %}<option value="{{ c.id }}" data-type="expense" {% if row.type != 'expense' %}hidden{% endif %} {% if row.category_id == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+              </select>
+            </td>
+            <td><input type="text" class="form-control form-control-sm" name="method_{{ row.index }}" value="{{ row.payment_method }}" style="width:120px;"></td>
+            <td class="text-end"><input type="number" step="0.01" min="0.01" class="form-control form-control-sm text-end fw-semibold" name="amount_{{ row.index }}" value="{{ '%.2f'|format(row.amount) }}" style="width:110px;"></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</form>
+{% endblock %}

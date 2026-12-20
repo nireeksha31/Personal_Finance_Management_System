@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="{{ user_settings.theme if user_settings and user_settings.theme in ('light', 'dark') else 'light' }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}{{ app_name }}{% endblock %} — {{ app_name }}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/favicon.svg') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  <script>
+    (function () {
+      const saved = "{{ user_settings.theme if user_settings else 'light' }}";
+      const local = localStorage.getItem("fl_theme");
+      const pref = local || saved || "light";
+      const resolved = pref === "system"
+        ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+        : pref;
+      document.documentElement.setAttribute("data-bs-theme", resolved === "dark" ? "dark" : "light");
+    })();
+  </script>
+</head>
+<body>
+<div class="fl-shell">
+  <div class="fl-backdrop" id="flBackdrop"></div>
+
+  <!-- Role-aware Sidebar -->
+  <aside class="fl-sidebar" id="flSidebar">
+    <a href="{{ role_home_url }}" class="fl-brand">
+      <span class="fl-brand-icon"><i class="bi bi-wallet2"></i></span>
+      <span>{{ app_name }}</span>
+    </a>
+
+    <nav class="fl-nav-scroll">
+      {% if current_user and current_user.role_name == 'admin' %}
+        <div class="fl-nav-label">Administration</div>
+        <a href="{{ url_for('admin.dashboard') }}" class="fl-nav-link {% if request.endpoint == 'admin.dashboard' %}active{% endif %}">
+          <i class="bi bi-speedometer2"></i><span>Admin Dashboard</span>
+        </a>
+        <a href="{{ url_for('admin.users') }}" class="fl-nav-link {% if request.endpoint in ('admin.users', 'admin.user_detail') %}active{% endif %}">
+          <i class="bi bi-people"></i><span>Manage Users</span>
+        </a>
+        <a href="{{ url_for('admin.categories') }}" class="fl-nav-link {% if request.endpoint == 'admin.categories' %}active{% endif %}">
+          <i class="bi bi-tags"></i><span>Default Categories</span>
+        </a>
+        <div class="fl-nav-label">Monitoring &amp; System</div>
+        <a href="{{ url_for('admin.audit_logs') }}" class="fl-nav-link {% if request.endpoint == 'admin.audit_logs' %}active{% endif %}">
+          <i class="bi bi-shield-check"></i><span>Audit Logs</span>
+        </a>
+        <a href="{{ url_for('admin.settings') }}" class="fl-nav-link {% if request.endpoint == 'admin.settings' %}active{% endif %}">
+          <i class="bi bi-sliders"></i><span>App Settings</span>
+        </a>
+
+      {% elif current_user and current_user.role_name == 'viewer' %}
+        <div class="fl-nav-label">Read-Only Portal</div>
+        <a href="{{ url_for('viewer.dashboard') }}" class="fl-nav-link {% if request.endpoint == 'viewer.dashboard' %}active{% endif %}">
+          <i class="bi bi-eye"></i><span>Shared Overview</span>
+        </a>
+        <div class="fl-nav-label">Account</div>
+        <a href="{{ url_for('auth.profile') }}" class="fl-nav-link {% if request.endpoint == 'auth.profile' %}active{% endif %}">
+          <i class="bi bi-person-circle"></i><span>My Profile</span>
+        </a>
+
+      {% elif current_user and current_user.role_name == 'regular_user' %}
+        <div class="fl-nav-label">Overview</div>
+        <a href="{{ url_for('dashboard.index') }}" class="fl-nav-link {% if request.endpoint == 'dashboard.index' %}active{% endif %}">
+          <i class="bi bi-grid-1x2"></i><span>Dashboard</span>
+        </a>
+
+        <div class="fl-nav-label">Cash Flow</div>
+        <a href="{{ url_for('income.index') }}" class="fl-nav-link {% if request.blueprint == 'income' %}active{% endif %}">
+          <i class="bi bi-arrow-down-left-circle"></i><span>Income</span>
+        </a>
+        <a href="{{ url_for('expenses.index') }}" class="fl-nav-link {% if request.blueprint == 'expenses' %}active{% endif %}">
+          <i class="bi bi-arrow-up-right-circle"></i><span>Expenses</span>
+        </a>
+        <a href="{{ url_for('transactions.index') }}" class="fl-nav-link {% if request.blueprint == 'transactions' %}active{% endif %}">
+          <i class="bi bi-arrow-left-right"></i><span>Transactions</span>
+        </a>
+        <a href="{{ url_for('statements.upload') }}" class="fl-nav-link {% if request.blueprint == 'statements' %}active{% endif %}">
+          <i class="bi bi-file-earmark-spreadsheet"></i><span>Bank Statements</span>
+        </a>
+
+        <div class="fl-nav-label">Planning &amp; Wealth</div>
+        <a href="{{ url_for('budgets.index') }}" class="fl-nav-link {% if request.blueprint == 'budgets' %}active{% endif %}">
+          <i class="bi bi-pie-chart"></i><span>Budgets</span>
+        </a>
+        <a href="{{ url_for('goals.index') }}" class="fl-nav-link {% if request.blueprint == 'goals' %}active{% endif %}">
+          <i class="bi bi-trophy"></i><span>Savings Goals</span>
+        </a>
+        <a href="{{ url_for('allocations.index') }}" class="fl-nav-link {% if request.blueprint == 'allocations' %}active{% endif %}">
+          <i class="bi bi-diagram-3"></i><span>Income Allocation</span>
+        </a>
+        <a href="{{ url_for('investments.index') }}" class="fl-nav-link {% if request.blueprint == 'investments' %}active{% endif %}">
+          <i class="bi bi-graph-up-arrow"></i><span>Investments</span>
+        </a>
+        <a href="{{ url_for('insurance.index') }}" class="fl-nav-link {% if request.blueprint == 'insurance' %}active{% endif %}">
+          <i class="bi bi-shield-plus"></i><span>Insurance</span>
+        </a>
+
+        <div class="fl-nav-label">Insights &amp; Account</div>
+        <a href="{{ url_for('reminders.index') }}" class="fl-nav-link {% if request.blueprint == 'reminders' %}active{% endif %}">
+          <i class="bi bi-bell"></i><span>Reminders &amp; Alerts</span>
+          {% if unread_notifications > 0 %}
+            <span class="badge text-bg-danger rounded-pill ms-auto">{{ unread_notifications }}</span>
+          {% endif %}
+        </a>
+        <a href="{{ url_for('reports.index') }}" class="fl-nav-link {% if request.blueprint == 'reports' %}active{% endif %}">
+          <i class="bi bi-bar-chart-line"></i><span>Reports &amp; Export</span>
+        </a>
+        <a href="{{ url_for('settings.index') }}" class="fl-nav-link {% if request.blueprint == 'settings' %}active{% endif %}">
+          <i class="bi bi-gear"></i><span>Settings</span>
+        </a>
+      {% endif %}
+    </nav>
+
+    {% if current_user %}
+    <div class="fl-sidebar-footer">
+      <div class="d-flex align-items-center justify-content-between">
+        <span class="text-truncate text-light fw-semibold">{{ current_user.full_name }}</span>
+        {% if current_user.role_name == 'admin' %}
+          <span class="fl-role-badge bg-warning text-dark">Admin</span>
+        {% elif current_user.role_name == 'viewer' %}
+          <span class="fl-role-badge bg-info text-dark">Viewer</span>
+        {% else %}
+          <span class="fl-role-badge bg-success text-white">User</span>
+        {% endif %}
+      </div>
+      <div class="text-secondary small text-truncate">@{{ current_user.username }}</div>
+    </div>
+    {% endif %}
+  </aside>
+
+  <!-- Main Workspace -->
+  <div class="fl-main">
+    <header class="fl-topbar no-print">
+      <div class="d-flex align-items-center gap-2">
+        <button class="btn btn-outline-secondary btn-icon d-lg-none" type="button" id="sidebarToggleBtn" aria-label="Toggle Menu">
+          <i class="bi bi-list fs-5"></i>
+        </button>
+        <div>
+          <h1 class="h5 mb-0 fw-bold">{% block page_title %}Dashboard{% endblock %}</h1>
+          {% block page_subtitle %}{% endblock %}
+        </div>
+      </div>
+
+      <div class="d-flex align-items-center gap-2">
+        {% if current_user and current_user.role_name == 'regular_user' %}
+          <a href="{{ url_for('expenses.index') }}" class="btn btn-sm btn-outline-danger d-none d-md-inline-flex align-items-center gap-1">
+            <i class="bi bi-dash-circle"></i> Add Expense
+          </a>
+          <a href="{{ url_for('income.index') }}" class="btn btn-sm btn-success d-none d-md-inline-flex align-items-center gap-1">
+            <i class="bi bi-plus-circle"></i> Add Income
+          </a>
+
+          <!-- Notifications Dropdown -->
+          <div class="dropdown">
+            <button class="btn btn-outline-secondary btn-icon position-relative" type="button" data-bs-toggle="dropdown" aria-label="Notifications">
+              <i class="bi bi-bell"></i>
+              {% if unread_notifications > 0 %}
+                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size:0.65rem;">
+                  {{ unread_notifications if unread_notifications < 100 else '99+' }}
+                </span>
+              {% endif %}
+            </button>
+            <div class="dropdown-menu dropdown-menu-end shadow-lg p-0" style="width: 320px;">
+              <div class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom">
+                <span class="fw-semibold small">Notifications</span>
+                {% if unread_notifications > 0 %}
+                <form method="POST" action="{{ url_for('reminders.read_all_notifications') }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-link btn-sm p-0 text-decoration-none">Mark all read</button>
+                </form>
+                {% endif %}
+              </div>
+              <div style="max-height: 280px; overflow-y: auto;">
+                {% for n in recent_notifications %}
+                  <a href="{{ n.link_url or url_for('reminders.index') }}" class="dropdown-item px-3 py-2 border-bottom text-wrap {% if not n.is_read %}bg-body-tertiary{% endif %}">
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                      <span class="badge text-bg-{{ n.severity }}">{{ n.notification_type|title }}</span>
+                      {% if not n.is_read %}<span class="badge bg-primary rounded-pill ms-auto">New</span>{% endif %}
+                    </div>
+                    <div class="small fw-semibold">{{ n.title }}</div>
+                    <div class="text-body-secondary" style="font-size:0.75rem;">{{ n.message }}</div>
+                  </a>
+                {% else %}
+                  <div class="p-3 text-center text-body-secondary small">You're all caught up!</div>
+                {% endfor %}
+              </div>
+              <div class="p-2 text-center">
+                <a href="{{ url_for('reminders.index') }}" class="small fw-semibold text-decoration-none">View all reminders &amp; alerts</a>
+              </div>
+            </div>
+          </div>
+        {% endif %}
+
+        <!-- Theme Switcher -->
+        <button class="btn btn-outline-secondary btn-icon" type="button" id="themeToggleBtn" data-authenticated="{{ '1' if current_user else '0' }}" title="Toggle Light/Dark Mode">
+          <i class="bi bi-moon-stars-fill" id="themeToggleIcon"></i>
+        </button>
+
+        <!-- User Menu -->
+        {% if current_user %}
+        <div class="dropdown">
+          <button class="btn btn-outline-secondary d-flex align-items-center gap-2 px-2 py-1 rounded-pill" type="button" data-bs-toggle="dropdown">
+            <span class="fl-avatar">{{ current_user.full_name[:1]|upper }}</span>
+            <span class="d-none d-sm-inline small fw-semibold pe-1">{{ current_user.username }}</span>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end shadow">
+            <li class="px-3 py-2 border-bottom">
+              <div class="fw-semibold small">{{ current_user.full_name }}</div>
+              <div class="text-body-secondary" style="font-size:0.75rem;">{{ current_user.email }}</div>
+            </li>
+            <li><a class="dropdown-item" href="{{ url_for('auth.profile') }}"><i class="bi bi-person me-2"></i>Profile &amp; Password</a></li>
+            {% if current_user.role_name == 'regular_user' %}
+              <li><a class="dropdown-item" href="{{ url_for('settings.index') }}"><i class="bi bi-gear me-2"></i>Settings &amp; Sharing</a></li>
+            {% elif current_user.role_name == 'admin' %}
+              <li><a class="dropdown-item" href="{{ url_for('admin.settings') }}"><i class="bi bi-sliders me-2"></i>App Settings</a></li>
+            {% endif %}
+            <li><hr class="dropdown-divider"></li>
+            <li>
+              <form method="POST" action="{{ url_for('auth.logout') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="dropdown-item text-danger"><i class="bi bi-box-arrow-right me-2"></i>Sign Out</button>
+              </form>
+            </li>
+          </ul>
+        </div>
+        {% endif %}
+      </div>
+    </header>
+
+    <main class="fl-content">
+      {% if maintenance_notice %}
+        <div class="alert alert-info d-flex align-items-center gap-2 shadow-sm mb-3">
+          <i class="bi bi-megaphone-fill"></i>
+          <div>{{ maintenance_notice }}</div>
+        </div>
+      {% endif %}
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="mb-3 no-print">
+            {% for category, message in messages %}
+              <div class="alert alert-{{ category }} alert-dismissible fade show shadow-sm {% if category in ('success', 'info') %}fl-auto-dismiss{% endif %}" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="fl-footer no-print d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <span>&copy; {{ 2026 }} {{ app_name }} &mdash; Secure Personal Finance Management System</span>
+      <span class="small">Currency: <strong>{{ currency_code }} ({{ currency_sym }})</strong> &middot; Role: <strong>{{ current_user.role_display_name if current_user else 'Guest' }}</strong></span>
+    </footer>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+<script src="{{ url_for('static', filename='js/pages.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
