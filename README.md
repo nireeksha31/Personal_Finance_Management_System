@@ -1,4 +1,4 @@
-# FinLedger — Personal Finance Management System
+# Personal Finance Management System — FinLedger
 
 A complete, modern, secure, and fully functional Personal Finance Management System built strictly with **Python, Flask, SQLite, HTML5, CSS3, Bootstrap 5, Vanilla JavaScript, Bootstrap Icons, and Chart.js**.
 
