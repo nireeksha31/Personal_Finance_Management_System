@@ -132,3 +132,8 @@ flask --app app create-admin
 ```
 
 The command prompts for account details and a password without echoing the password. On a new database, use the seeded Admin username to reset that account, or enter another unused username to create an Admin. The password is stored only as a hash in SQLite and is not printed.
+## Live Demo
+
+My Personal Finance Management System is deployed and available online.
+
+**Live Website:** https://personal-finance-management-system-w7du.onrender.com
