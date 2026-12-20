@@ -14,6 +14,13 @@ INSTANCE_DIR = BASE_DIR / "instance"
 def _load_or_create_secret_key() -> str:
     """Load SECRET_KEY from environment or persist a generated key locally."""
     env_key = os.environ.get("SECRET_KEY")
+    app_env = os.environ.get("APP_ENV", "development").lower()
+    if app_env == "production":
+        if not env_key or len(env_key) < 32:
+            raise RuntimeError(
+                "Production requires SECRET_KEY to be set to a value of at least 32 characters."
+            )
+        return env_key
     if env_key:
         return env_key
     INSTANCE_DIR.mkdir(parents=True, exist_ok=True)
@@ -39,13 +46,15 @@ class Config:
     DATABASE_PATH = os.environ.get(
         "DATABASE_PATH", str(DATABASE_DIR / "finance.db")
     )
-    UPLOAD_FOLDER = str(UPLOAD_DIR)
+    UPLOAD_FOLDER = os.environ.get("UPLOAD_FOLDER", str(UPLOAD_DIR))
     ALLOWED_EXTENSIONS = {"csv"}
     MAX_CONTENT_LENGTH = 5 * 1024 * 1024  # 5 MB
 
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
-    SESSION_COOKIE_SECURE = os.environ.get("SESSION_COOKIE_SECURE", "0") == "1"
+    SESSION_COOKIE_SECURE = os.environ.get(
+        "SESSION_COOKIE_SECURE", "1" if APP_ENV == "production" else "0"
+    ) == "1"
     SESSION_COOKIE_NAME = "finledger_session"
     PERMANENT_SESSION_LIFETIME = timedelta(hours=8)
 

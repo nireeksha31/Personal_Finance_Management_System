@@ -2,14 +2,31 @@
 
 import sqlite3
 
+import pytest
 from flask import Flask
 from werkzeug.security import check_password_hash
 
+from config import _load_or_create_secret_key
 from database.db import init_db, query_one
+from models.auth_model import get_user_by_login, verify_password
 from tests.conftest import get_csrf, login, logout
 
 
-def test_new_demo_accounts_get_random_local_credentials(tmp_path):
+def test_production_requires_configured_secret_key(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.delenv("SECRET_KEY", raising=False)
+
+    with pytest.raises(RuntimeError, match="SECRET_KEY"):
+        _load_or_create_secret_key()
+
+
+@pytest.mark.parametrize(
+    ("app_env", "credentials_file_created"),
+    [("development", True), ("production", False)],
+)
+def test_new_demo_accounts_get_random_local_credentials(
+    tmp_path, app_env, credentials_file_created
+):
     instance_path = tmp_path / "instance"
     flask_app = Flask(
         "seed_test",
@@ -17,13 +34,20 @@ def test_new_demo_accounts_get_random_local_credentials(tmp_path):
         instance_relative_config=True,
     )
     db_path = tmp_path / "finance.db"
-    flask_app.config.update(DATABASE_PATH=str(db_path), TESTING=False, APP_NAME="FinLedger")
+    flask_app.config.update(
+        DATABASE_PATH=str(db_path),
+        TESTING=False,
+        APP_ENV=app_env,
+        APP_NAME="FinLedger",
+    )
 
     with flask_app.app_context():
         init_db()
 
     credentials_file = instance_path / ".demo_credentials"
-    assert credentials_file.is_file()
+    assert credentials_file.is_file() is credentials_file_created
+    if not credentials_file_created:
+        return
     credentials = dict(
         line.split(": ", 1)
         for line in credentials_file.read_text(encoding="utf-8").splitlines()
@@ -41,6 +65,29 @@ def test_new_demo_accounts_get_random_local_credentials(tmp_path):
         check_password_hash(hashes[username], password)
         for username, password in credentials.items()
     )
+
+
+def test_create_admin_cli_hides_password_and_resets_seeded_admin(app):
+    password = "BootstrapSecure99"
+    result = app.test_cli_runner().invoke(
+        args=["create-admin"],
+        input=(
+            "admin\n"
+            "admin@finledger.local\n"
+            "System Administrator\n"
+            f"{password}\n"
+            f"{password}\n"
+        ),
+    )
+
+    assert result.exit_code == 0, result.output
+    assert "Admin account updated" in result.output
+    assert password not in result.output
+    with app.app_context():
+        admin = get_user_by_login("admin")
+        assert admin is not None
+        assert admin["role_name"] == "admin"
+        assert verify_password(admin, password)
 
 
 def test_registration_defaults_to_regular_user_and_ignores_role_escalation(client, app):

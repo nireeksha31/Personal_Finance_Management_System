@@ -20,7 +20,7 @@ A complete, modern, secure, and fully functional Personal Finance Management Sys
 
 ## Initial Demo Accounts
 
-On the first run, the application seeds Admin, Regular User, and Viewer demo accounts with unique randomly generated passwords. The credentials are written locally to `instance/.demo_credentials`, which is excluded from Git. Keep this file private, change the passwords after signing in, and delete the file when it is no longer needed.
+On the first run, the application seeds Admin, Regular User, and Viewer demo accounts with unique randomly generated passwords. In development, credentials are written locally to `instance/.demo_credentials`, which is excluded from Git. Production never writes generated credentials to a file; create or reset the Admin account using the deployment instructions below.
 
 ---
 
@@ -96,3 +96,39 @@ $env:MAIL_USERNAME="your-user"
 $env:MAIL_PASSWORD="your-app-password"
 $env:MAIL_FROM="no-reply@example.com"
 ```
+
+---
+
+## Render Deployment
+
+Use the following Render build command:
+
+```text
+pip install -r requirements.txt
+```
+
+Use this production start command:
+
+```text
+gunicorn --workers 1 --bind 0.0.0.0:$PORT app:app
+```
+
+Attach a persistent disk mounted at `/var/data`, then set these environment variables in Render:
+
+| Variable | Value |
+| :--- | :--- |
+| `APP_ENV` | `production` |
+| `SECRET_KEY` | A securely generated, stable value of at least 32 characters |
+| `SESSION_COOKIE_SECURE` | `1` |
+| `DATABASE_PATH` | `/var/data/finance.db` |
+| `UPLOAD_FOLDER` | `/var/data/uploads` |
+
+Set `SECRET_KEY` in Render's environment settings; do not put it in source control. Both the SQLite database and uploaded statement files must use the persistent disk or they can be lost when the service restarts or redeploys. Keep the service to one instance when using SQLite.
+
+To securely create or reset an Admin account after setting the production environment variables, open the Render Shell and run:
+
+```text
+flask --app app create-admin
+```
+
+The command prompts for account details and a password without echoing the password. On a new database, use the seeded Admin username to reset that account, or enter another unused username to create an Admin. The password is stored only as a hash in SQLite and is not printed.

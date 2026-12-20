@@ -3,14 +3,25 @@
 import os
 from pathlib import Path
 
+import click
 from flask import Flask, abort, flash, g, redirect, render_template, request, session, url_for
 
 from config import Config
-from database.db import init_app as init_db_app
-from models.auth_model import get_all_app_settings_map, get_user_by_id, get_user_settings
+from database.db import execute, init_app as init_db_app
+from models.auth_model import (
+    create_user,
+    get_all_app_settings_map,
+    get_user_by_email,
+    get_user_by_id,
+    get_user_by_login,
+    get_user_settings,
+    update_password,
+    update_profile,
+)
 from models.planning_model import get_notifications, get_unread_notification_count
 from utils.formatting import currency_symbol, format_date_human, format_money, month_name
 from utils.security import generate_csrf_token, get_role_home_endpoint, validate_csrf_token
+from utils.validators import clean_str, is_valid_email, is_valid_username, validate_password
 
 
 def create_app(config_class=Config) -> Flask:
@@ -61,6 +72,61 @@ def create_app(config_class=Config) -> Flask:
         viewer_bp,
     ):
         app.register_blueprint(bp)
+
+    @app.cli.command("create-admin")
+    def create_admin_command():
+        """Create an Admin account or securely reset the seeded Admin account."""
+        username = clean_str(click.prompt("Admin username"), 32)
+        email = clean_str(click.prompt("Admin email"), 120).lower()
+        full_name = clean_str(click.prompt("Admin full name"), 100)
+        password = click.prompt(
+            "Admin password",
+            hide_input=True,
+            confirmation_prompt=True,
+        )
+
+        if not is_valid_username(username):
+            raise click.ClickException("Username must be 3–32 letters, numbers, _, ., or -.")
+        if not is_valid_email(email):
+            raise click.ClickException("Enter a valid email address.")
+        if len(full_name) < 2:
+            raise click.ClickException("Full name must be at least 2 characters.")
+        password_error = validate_password(password)
+        if password_error:
+            raise click.ClickException(password_error)
+
+        existing_user = get_user_by_login(username)
+        if existing_user and existing_user["username"].lower() != username.lower():
+            raise click.ClickException("That username conflicts with an existing email address.")
+        email_user = get_user_by_email(email)
+        if email_user and (
+            not existing_user or email_user["id"] != existing_user["id"]
+        ):
+            raise click.ClickException("That email address is already in use.")
+
+        if existing_user:
+            if existing_user["role_name"] != "admin":
+                raise click.ClickException(
+                    "That username belongs to a non-Admin account; choose another username."
+                )
+            update_profile(existing_user["id"], full_name, email, existing_user["phone"])
+            update_password(existing_user["id"], password)
+            execute(
+                "UPDATE users SET is_active = 1, updated_at = datetime('now') WHERE id = ?",
+                (existing_user["id"],),
+            )
+            result = "updated"
+        else:
+            create_user(
+                username=username,
+                email=email,
+                password=password,
+                full_name=full_name,
+                role_name="admin",
+            )
+            result = "created"
+
+        click.echo(f"Admin account {result}. Password was not displayed.")
 
     # ------------------------------------------------------------------
     # Request Lifecycle: User loading, CSRF verification, Security headers

@@ -141,7 +141,10 @@ def seed_defaults(conn: sqlite3.Connection) -> None:
     user_count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
     if user_count == 0:
         credentials = _seed_demo_accounts(conn)
-        if not current_app.config.get("TESTING"):
+        if (
+            not current_app.config.get("TESTING")
+            and current_app.config.get("APP_ENV", "development") != "production"
+        ):
             credentials_file = Path(current_app.instance_path) / ".demo_credentials"
             credentials_file.parent.mkdir(parents=True, exist_ok=True)
             credentials_file.write_text(
