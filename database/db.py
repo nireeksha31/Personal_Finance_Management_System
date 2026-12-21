@@ -6,7 +6,7 @@ from typing import Any, Iterable, Optional
 
 from flask import Flask, current_app, g
 
-SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
+SCHEMA_PATH = Path(__file__).resolve().parent / "Schema.sql"
 
 
 def _connect(db_path: str) -> sqlite3.Connection:
